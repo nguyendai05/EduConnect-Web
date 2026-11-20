@@ -442,5 +442,37 @@ class TutorProfileMySqlTest {
         assertThrows(ServiceProblem.class,
                 () -> auditLogs.load(admin, "all", "x".repeat(101), "all", "all", null, null, "newest", 0),
                 "Từ khóa quá 100 ký tự phải báo lỗi 400");
+        statisticsDashboardAndTutorRevenuePreserveInvariantsAndRoleIsolation(admin, user("TUTOR"), learner);
+    }
+
+    @Autowired com.educonnect.admin.service.StatisticsService statistics;
+
+    void statisticsDashboardAndTutorRevenuePreserveInvariantsAndRoleIsolation(
+            AccountPrincipal admin, AccountPrincipal tutor, AccountPrincipal learner) {
+        assertThrows(ServiceProblem.class, () -> statistics.adminDashboard(learner, null, null, null));
+        assertThrows(ServiceProblem.class, () -> statistics.adminDashboard(tutor, null, null, null));
+        assertThrows(ServiceProblem.class, () -> statistics.tutorRevenue(learner, null, null, null));
+
+        var adminDash = statistics.adminDashboard(admin, "2026-05-01", "2026-10-31", "platformFeeReleased");
+        assertFalse(adminDash.revenueSeries().invalid());
+        assertEquals(6, adminDash.orderStatuses().size());
+        assertEquals(3, adminDash.integrityChecks().size());
+        assertEquals(3, adminDash.integrityPassed());
+
+        var invalidDash = statistics.adminDashboard(admin, "2026-10-31", "2026-05-01", "platformFeeReleased");
+        assertTrue(invalidDash.revenueSeries().invalid());
+        assertEquals("from-after-to", invalidDash.revenueSeries().invalidReason());
+
+        var tutorRev = statistics.tutorRevenue(tutor, "2026-05-01", "2026-10-31", "tutorNetReleased");
+        assertEquals(
+                tutorRev.grossReleased(),
+                tutorRev.tutorNetReleased().add(tutorRev.platformFeeReleased()),
+                "Bất biến grossReleased = tutorNetReleased + platformFeeReleased");
+        assertFalse(tutorRev.series().invalid());
+        assertEquals(6, tutorRev.orderStatuses().size());
+
+        var invalidTutorRev = statistics.tutorRevenue(tutor, "2026-10-20", "2026-10-01", "tutorNetReleased");
+        assertTrue(invalidTutorRev.series().invalid());
+        assertEquals("from-after-to", invalidTutorRev.series().invalidReason());
     }
 }

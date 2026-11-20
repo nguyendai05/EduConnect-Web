@@ -36,7 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.hamcrest.Matchers.*;
 
 @WebMvcTest({AuthPageController.class, RegistrationController.class, EmailVerificationController.class,
-        HomePageController.class, JobPageController.class, com.educonnect.admin.web.AuditLogsPageController.class})
+        HomePageController.class, JobPageController.class,
+        com.educonnect.admin.web.AuditLogsPageController.class,
+        com.educonnect.admin.web.DashboardPageController.class})
 @ActiveProfiles("db-dev")
 @Import({DatabaseSecurityConfig.class, AccountUserDetailsService.class, RegistrationService.class})
 class AuthFlowTest {
@@ -47,6 +49,7 @@ class AuthFlowTest {
     @MockitoBean com.educonnect.job.service.JobService jobService;
     @MockitoBean com.educonnect.tutor.service.TutorDiscoveryService tutorDiscoveryService;
     @MockitoBean com.educonnect.admin.service.AuditLogService auditLogService;
+    @MockitoBean com.educonnect.admin.service.StatisticsService statisticsService;
     UserAccount learner;
 
     @BeforeEach void account() {
@@ -109,6 +112,27 @@ class AuthFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("AUD-0042")))
                 .andExpect(content().string(containsString("[ĐÃ CHE]")))
+                .andExpect(content().string(not(containsString("/js/preview/"))));
+
+        var validSeries = new com.educonnect.admin.dto.RevenueSeriesDTO(
+                "platformFeeReleased", "Phí nền tảng", "đ", "2026-05-01", "2026-10-31",
+                false, null, new java.math.BigDecimal("110003"),
+                java.util.List.of(new com.educonnect.admin.dto.RevenueSeriesDTO.Point("2026-10-03", "03/10/2026", new java.math.BigDecimal("110003"))),
+                java.util.List.of());
+        var dashboardDto = new com.educonnect.admin.dto.AdminDashboardDTO(
+                "06/11/2026 16:30", "16:30", 1,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(),
+                "2026-05-01", "2026-10-31", "platformFeeReleased",
+                validSeries,
+                java.util.List.of(new com.educonnect.admin.dto.OrderStatusCountDTO("COMPLETED", "Hoàn tất", 5L)),
+                java.util.List.of(), java.math.BigDecimal.ZERO,
+                java.util.List.of(), 3, java.util.List.of(), java.util.List.of(sampleRow),
+                "[]", "{}", "[{\"key\":\"COMPLETED\",\"label\":\"Hoàn tất\",\"count\":5}]", "{}");
+        when(statisticsService.adminDashboard(any(), any(), any(), any())).thenReturn(dashboardDto);
+        mvc.perform(get("/admin/dashboard").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Giải ngân &amp; phí nền tảng theo ngày")))
+                .andExpect(content().string(containsString("Cơ cấu trạng thái đơn đăng ký")))
                 .andExpect(content().string(not(containsString("/js/preview/"))));
     }
 
