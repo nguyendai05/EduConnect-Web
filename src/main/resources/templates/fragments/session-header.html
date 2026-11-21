@@ -16,12 +16,16 @@
                 <a class="user-header__nav-link" sec:authorize="hasRole('ADMIN')" th:href="@{/admin/dashboard}">Quản trị</a>
             </nav>
             <div class="user-header__actions" th:if="${currentUser != null}">
+                <a class="user-header__icon-button" th:href="@{/notifications}" aria-label="Thông báo" title="Thông báo">
+                    <img th:src="@{/assets/icons/notification.svg}" alt="">
+                    <span class="user-header__badge" hidden data-notification-badge-header></span>
+                </a>
                 <a class="user-header__icon-button" sec:authorize="hasAnyRole('LEARNER','TUTOR')" th:href="@{/chat/messages}" aria-label="Tin nhắn" title="Tin nhắn" data-chat-toggle>
                     <img th:src="@{/assets/icons/message.svg}" alt="">
                     <span class="user-header__badge" hidden data-chat-badge-header></span>
                 </a>
                 <span class="user-header__divider" aria-hidden="true"></span>
-                <div class="user-header__account" data-account-menu th:attr="data-badges=@{/header/badges}">
+                <div class="user-header__account" data-account-menu th:attr="data-badges=@{/header/badges},data-notifications-unread=@{/notifications/unread-count}">
                     <button class="user-header__profile" type="button" aria-label="Mở menu tài khoản" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
                         <span class="user-header__avatar" aria-hidden="true" data-avatar th:text="${#strings.toUpperCase(#strings.substring(currentUser.displayName, 0, 1))}">A</span>
                         <span class="user-header__dot" hidden data-pending-dot></span>
@@ -78,6 +82,14 @@
                             </a>
                             <a class="user-header__menu-item" role="menuitem" sec:authorize="hasAnyRole('LEARNER','TUTOR')" th:href="@{/wallet/overview#transactions}">
                                 <img class="user-header__menu-item-leading" th:src="@{/assets/icons/receipt.svg}" alt=""><span data-menu-label>Lịch sử giao dịch &amp; Hóa đơn</span>
+                                <img class="user-header__menu-item-chevron" th:src="@{/assets/icons/chevron-right.svg}" alt="">
+                            </a>
+                            <a class="user-header__menu-item" role="menuitem" th:href="@{/notifications}">
+                                <img class="user-header__menu-item-leading" th:src="@{/assets/icons/notification.svg}" alt=""><span data-menu-label>Thông báo</span>
+                                <img class="user-header__menu-item-chevron" th:src="@{/assets/icons/chevron-right.svg}" alt="">
+                            </a>
+                            <a class="user-header__menu-item" role="menuitem" sec:authorize="hasAnyRole('LEARNER','TUTOR')" th:href="@{/reports}">
+                                <img class="user-header__menu-item-leading" th:src="@{/assets/icons/dispute.svg}" alt=""><span data-menu-label>Báo cáo của tôi</span>
                                 <img class="user-header__menu-item-chevron" th:src="@{/assets/icons/chevron-right.svg}" alt="">
                             </a>
                         </div>

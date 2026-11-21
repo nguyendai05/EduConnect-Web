@@ -15,21 +15,39 @@ function initBadges() {
   const text = root.querySelector('[data-pending-text]')
   const chat = document.querySelector('[data-chat-badge]')
   const chatHeader = document.querySelector('[data-chat-badge-header]')
+  const notifHeader = document.querySelector('[data-notification-badge-header]')
   const balance = root.querySelector('[data-menu-balance]')
   const refresh = async () => {
     try {
-      const res = await fetch(root.dataset.badges, { headers: { Accept: 'application/json' } })
-      if (!res.ok) return
-      const { pending, chatUnread, balance: money } = await res.json()
-      if (balance && money !== null && money !== undefined) balance.textContent = money.toLocaleString('vi-VN') + ' ₫'
-      dot.hidden = pending === 0
-      text.hidden = pending === 0
-      text.textContent = `Có ${pending} việc đang chờ bạn xử lý`
-      for (const badge of [chat, chatHeader]) {
-        if (!badge) continue
-        badge.hidden = chatUnread === 0
-        badge.textContent = chatUnread > 9 ? '9+' : String(chatUnread)
+      let pendingCount = 0
+      if (root.dataset.badges) {
+        const res = await fetch(root.dataset.badges, { headers: { Accept: 'application/json' } })
+        if (res.ok) {
+          const { pending, chatUnread, balance: money } = await res.json()
+          pendingCount = Number(pending || 0)
+          if (balance && money !== null && money !== undefined) balance.textContent = money.toLocaleString('vi-VN') + ' ₫'
+          text.hidden = pendingCount === 0
+          text.textContent = `Có ${pendingCount} việc đang chờ bạn xử lý`
+          for (const badge of [chat, chatHeader]) {
+            if (!badge) continue
+            badge.hidden = chatUnread === 0
+            badge.textContent = chatUnread > 9 ? '9+' : String(chatUnread)
+          }
+        }
       }
+      let unreadNotif = 0
+      if (root.dataset.notificationsUnread) {
+        const nRes = await fetch(root.dataset.notificationsUnread, { headers: { Accept: 'application/json' } })
+        if (nRes.ok) {
+          const { unread } = await nRes.json()
+          unreadNotif = Number(unread || 0)
+          if (notifHeader) {
+            notifHeader.hidden = unreadNotif === 0
+            notifHeader.textContent = unreadNotif > 9 ? '9+' : String(unreadNotif)
+          }
+        }
+      }
+      if (dot) dot.hidden = pendingCount === 0 && unreadNotif === 0
     } catch (e) {
       // lỗi mạng tạm thời: lần sau thử lại
     }
@@ -94,6 +112,12 @@ function initAccountMenu() {
   if (!root) return
   const button = root.querySelector('button')
   const menu = root.querySelector('.user-header__menu')
+  const fitMenu = () => {
+    if (menu.hidden) return
+    const rect = button.getBoundingClientRect()
+    const available = Math.max(180, Math.floor(window.innerHeight - rect.bottom - 20))
+    menu.style.maxHeight = `${available}px`
+  }
   const set = open => {
     menu.hidden = !open
     menu.classList.toggle('is-open', open)
@@ -101,6 +125,7 @@ function initAccountMenu() {
     button.setAttribute('aria-expanded', String(open))
     const chevron = button.querySelector('[data-chevron]')
     if (chevron) chevron.src = open ? chevron.dataset.iconOpen : chevron.dataset.iconClosed
+    if (open) fitMenu()
   }
   const avatar = root.querySelector('[data-avatar]')
   const name = root.querySelector('.user-header__profile-copy strong')?.textContent.trim()
@@ -109,6 +134,8 @@ function initAccountMenu() {
     avatar.textContent = (words[0].charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase()
   }
   button.addEventListener('click', () => set(menu.hidden))
+  window.addEventListener('resize', fitMenu, { passive: true })
+  window.addEventListener('scroll', fitMenu, { passive: true })
   document.addEventListener('click', event => { if (!root.contains(event.target)) set(false) })
   document.addEventListener('keydown', event => { if (event.key === 'Escape') set(false) })
 }

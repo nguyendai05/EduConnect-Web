@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/user :: page(~{::title}, 'none', ~{::styles}, ~{::content}, ~{::scripts}, ~{::headScripts}, false)}">
+<head>
+<title>Thông báo của tôi · Edu Connect</title>
+<th:block th:fragment="styles">
+<link rel="stylesheet" th:href="@{/css/utilities.css}">
+<link rel="stylesheet" th:href="@{/css/layouts.css}">
+<link rel="stylesheet" th:href="@{/css/components/action/button.css}">
+<link rel="stylesheet" th:href="@{/css/components/feedback/alert.css}">
+<link rel="stylesheet" th:href="@{/css/components/feedback/badge.css}">
+<link rel="stylesheet" th:href="@{/css/components/layout/user-header.css}">
+<link rel="stylesheet" th:href="@{/css/components/layout/account-footer.css}">
+<link rel="stylesheet" th:href="@{/css/pages/profile/live.css}">
+<link rel="stylesheet" th:href="@{/css/components/domain/notification/notification-list.css}">
+</th:block>
+<th:block th:fragment="headScripts">
+</th:block>
+<th:block th:fragment="scripts">
+<script th:src="@{/js/core/route.js}" defer></script>
+<script th:src="@{/js/core/user-header.js}" defer></script>
+</th:block>
+</head>
+<body class="profile-page" th:fragment="content">
+    <th:block th:replace="~{fragments/header-user :: header(${active}, 'v1')}"></th:block>
+    <main class="user-shell__main">
+        <div class="user-shell__content pl">
+            <section class="pl-messages" aria-live="polite">
+                <div class="alert alert--success" role="status" th:if="${success != null}"><p th:text="${success}"></p></div>
+                <div class="alert alert--error" role="alert" th:if="${pageError != null}"><p th:text="${pageError}"></p></div>
+            </section>
+
+            <section class="pl-card" aria-labelledby="notifications-heading" th:if="${notifications != null}">
+                <div class="notification-head">
+                    <div>
+                        <h1 id="notifications-heading">Thông báo hệ thống</h1>
+                        <p class="pl-muted" th:text="${notifications.unreadCount > 0 ? 'Bạn có ' + notifications.unreadCount + ' thông báo chưa đọc.' : 'Bạn đã đọc hết các thông báo hiện có.'}"></p>
+                    </div>
+                    <form method="post" th:action="@{/notifications/read-all}" th:if="${notifications.unreadCount > 0}">
+                        <input type="hidden" name="filter" th:value="${notifications.filter}">
+                        <button class="button button--outline button--small" type="submit">Đánh dấu đã đọc tất cả</button>
+                    </form>
+                </div>
+
+                <nav class="pl-tabs" aria-label="Bộ lọc thông báo">
+                    <a th:href="@{/notifications(filter='all')}" th:attr="aria-current=${notifications.filter == 'all' ? 'page' : null}">Tất cả</a>
+                    <a th:href="@{/notifications(filter='unread')}" th:attr="aria-current=${notifications.filter == 'unread' ? 'page' : null}">
+                        Chưa đọc <span class="badge badge--warning" th:if="${notifications.unreadCount > 0}" th:text="${notifications.unreadCount}">0</span>
+                    </a>
+                </nav>
+
+                <p class="pl-muted" th:if="${notifications.empty}"
+                   th:text="${notifications.filter == 'unread' ? 'Không còn thông báo nào chưa đọc.' : 'Hiện chưa có thông báo nào cho tài khoản của bạn.'}"></p>
+
+                <ul class="notification-list" th:unless="${notifications.empty}">
+                    <li class="notification-item"
+                        th:each="n : ${notifications.rows}"
+                        th:classappend="${n.unread ? 'notification-item--unread' : ''}"
+                        th:with="dest=${n.targetHref(isTutorAccount, isAdminAccount)}">
+                        <div class="notification-item__top">
+                            <div class="notification-item__badges">
+                                <span class="badge" th:classappend="${n.badgeClass()}" th:text="${n.typeLabel()}">Hệ thống</span>
+                                <span class="badge badge--warning" th:if="${n.unread}">Mới</span>
+                            </div>
+                            <span class="pl-muted" th:text="${n.createdLabel() + ' (UTC+7)'}">22/11/2026</span>
+                        </div>
+                        <h2 class="notification-item__title" th:text="${n.title}">Tiêu đề thông báo</h2>
+                        <p class="notification-item__body" th:text="${n.body}">Nội dung thông báo</p>
+                        <div class="notification-item__actions">
+                            <form method="post" th:action="@{/notifications/{id}/read(id=${n.id})}" th:if="${dest != null}">
+                                <input type="hidden" name="next" th:value="${dest}">
+                                <button class="button button--primary button--small" type="submit">Xem nội dung liên quan</button>
+                            </form>
+                            <form method="post" th:action="@{/notifications/{id}/read(id=${n.id})}" th:if="${n.unread}">
+                                <input type="hidden" name="filter" th:value="${notifications.filter}">
+                                <input type="hidden" name="page" th:value="${notifications.page}">
+                                <button class="button button--outline button--small" type="submit">Đánh dấu đã đọc</button>
+                            </form>
+                        </div>
+                    </li>
+                </ul>
+
+                <nav class="pl-nav" aria-label="Phân trang thông báo" th:if="${notifications.totalPages() > 1}">
+                    <a class="button button--outline button--small" th:if="${notifications.hasPrevious()}"
+                       th:href="@{/notifications(filter=${notifications.filter},page=${notifications.page - 1})}">Trang trước</a>
+                    <span class="pl-muted" th:text="${'Trang ' + (notifications.page + 1) + ' / ' + notifications.totalPages()}"></span>
+                    <a class="button button--outline button--small" th:if="${notifications.hasNext()}"
+                       th:href="@{/notifications(filter=${notifications.filter},page=${notifications.page + 1})}">Trang sau</a>
+                </nav>
+            </section>
+        </div>
+    </main>
+    <th:block th:replace="~{fragments/footer-account :: footer(${active}, 'v1')}"></th:block>
+    <th:block th:replace="${scripts}"></th:block>
+</body>
+</html>

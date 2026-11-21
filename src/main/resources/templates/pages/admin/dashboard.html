@@ -229,13 +229,14 @@
                                         <div class="card__body dashboard__chart-body">
                                             <div class="dashboard__stack" role="img" aria-label="Biểu đồ thanh tỷ trọng các trạng thái dòng tiền ký quỹ" data-escrow-chart>
                                                 <span th:each="seg : ${dashboard.escrowMix}"
-                                                      th:class="${'dashboard__stack-segment dashboard__stack-segment--' + seg.key}"
+                                                      class="dashboard__stack-segment"
+                                                      th:classappend="${'dashboard__stack-segment--' + seg.key}"
                                                       th:style="${seg.widthStyle()}"></span>
                                             </div>
                                             <ul class="dashboard__mix-list" data-escrow-list>
                                                 <li class="dashboard__mix-item" th:each="seg : ${dashboard.escrowMix}">
                                                     <span class="dashboard__mix-label">
-                                                        <span aria-hidden="true" th:class="${'dashboard__swatch dashboard__swatch--' + seg.key}"></span>
+                                                        <span aria-hidden="true" class="dashboard__swatch" th:classappend="${'dashboard__swatch--' + seg.key}"></span>
                                                         <span th:text="${seg.label}"></span>
                                                     </span>
                                                     <span class="dashboard__mix-value">

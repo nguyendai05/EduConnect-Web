@@ -17,21 +17,33 @@
                 <a class="admin-sidebar__item" href="/admin/manage" th:href="@{/admin/manage}" th:classappend="${active == &#x27;/admin/manage&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/manage&#x27; ? &#x27;page&#x27; : null}">
                     <span class="admin-sidebar__item-copy"><img class="admin-sidebar__icon" src="/assets/icons/settings.svg" alt="" th:src="@{/assets/icons/settings.svg}"><span class="admin-sidebar__item-label">Quản lý nền tảng</span></span>
                 </a>
-                <a class="admin-sidebar__item" href="/admin/tutor-review-queue" th:href="@{/admin/tutor-review-queue}" th:classappend="${active == &#x27;/admin/tutor-review-queue&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/tutor-review-queue&#x27; ? &#x27;page&#x27; : null}">
+                <a class="admin-sidebar__item" href="/admin/tutor-review-queue" th:href="@{/admin/tutor-review-queue}" th:classappend="${active == &#x27;/admin/tutor-review-queue&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/tutor-review-queue&#x27; ? &#x27;page&#x27; : null}"
+                   th:with="cnt=${adminSidebarCounts != null and adminSidebarCounts.containsKey('tutors') ? adminSidebarCounts.get('tutors') : null}">
                     <span class="admin-sidebar__item-copy"><img class="admin-sidebar__icon" src="/assets/icons/tutor-verification.svg" alt="" th:src="@{/assets/icons/tutor-verification.svg}"><span class="admin-sidebar__item-label">Hồ sơ gia sư</span></span>
-                    <span class="admin-sidebar__badge" data-admin-count="tutors" hidden></span>
+                    <span class="admin-sidebar__badge" data-admin-count="tutors"
+                          th:attr="data-server-count=${cnt},hidden=${cnt == null or cnt <= 0 ? 'hidden' : null}"
+                          th:text="${cnt != null and cnt > 0 ? cnt : ''}"></span>
                 </a>
-                <a class="admin-sidebar__item" href="/admin/job-review-queue" th:href="@{/admin/job-review-queue}" th:classappend="${active == &#x27;/admin/job-review-queue&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/job-review-queue&#x27; ? &#x27;page&#x27; : null}">
+                <a class="admin-sidebar__item" href="/admin/job-review-queue" th:href="@{/admin/job-review-queue}" th:classappend="${active == &#x27;/admin/job-review-queue&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/job-review-queue&#x27; ? &#x27;page&#x27; : null}"
+                   th:with="cnt=${adminSidebarCounts != null and adminSidebarCounts.containsKey('jobs') ? adminSidebarCounts.get('jobs') : null}">
                     <span class="admin-sidebar__item-copy"><img class="admin-sidebar__icon" src="/assets/icons/tutor-search.svg" alt="" th:src="@{/assets/icons/tutor-search.svg}"><span class="admin-sidebar__item-label">Tin tìm gia sư</span></span>
-                    <span class="admin-sidebar__badge" data-admin-count="jobs" hidden></span>
+                    <span class="admin-sidebar__badge" data-admin-count="jobs"
+                          th:attr="data-server-count=${cnt},hidden=${cnt == null or cnt <= 0 ? 'hidden' : null}"
+                          th:text="${cnt != null and cnt > 0 ? cnt : ''}"></span>
                 </a>
-                <a class="admin-sidebar__item" href="/admin/reports" th:href="@{/admin/reports}" th:classappend="${active == &#x27;/admin/reports&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/reports&#x27; ? &#x27;page&#x27; : null}">
+                <a class="admin-sidebar__item" href="/admin/reports" th:href="@{/admin/reports}" th:classappend="${active == &#x27;/admin/reports&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/reports&#x27; ? &#x27;page&#x27; : null}"
+                   th:with="cnt=${adminSidebarCounts != null and adminSidebarCounts.containsKey('reports') ? adminSidebarCounts.get('reports') : null}">
                     <span class="admin-sidebar__item-copy"><img class="admin-sidebar__icon" src="/assets/icons/dispute.svg" alt="" th:src="@{/assets/icons/dispute.svg}"><span class="admin-sidebar__item-label">Báo cáo &amp; tranh chấp</span></span>
-                    <span class="admin-sidebar__badge" data-admin-count="reports" hidden></span>
+                    <span class="admin-sidebar__badge" data-admin-count="reports"
+                          th:attr="data-server-count=${cnt},hidden=${cnt == null or cnt <= 0 ? 'hidden' : null}"
+                          th:text="${cnt != null and cnt > 0 ? cnt : ''}"></span>
                 </a>
-                <a class="admin-sidebar__item" href="/admin/payout-requests" th:href="@{/admin/payout-requests}" th:classappend="${active == &#x27;/admin/payout-requests&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/payout-requests&#x27; ? &#x27;page&#x27; : null}">
+                <a class="admin-sidebar__item" href="/admin/payout-requests" th:href="@{/admin/payout-requests}" th:classappend="${active == &#x27;/admin/payout-requests&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/payout-requests&#x27; ? &#x27;page&#x27; : null}"
+                   th:with="cnt=${adminSidebarCounts != null and adminSidebarCounts.containsKey('payouts') ? adminSidebarCounts.get('payouts') : null}">
                     <span class="admin-sidebar__item-copy"><img class="admin-sidebar__icon" src="/assets/icons/wallet.svg" alt="" th:src="@{/assets/icons/wallet.svg}"><span class="admin-sidebar__item-label">Yêu cầu rút tiền</span></span>
-                    <span class="admin-sidebar__badge" data-admin-count="payouts" hidden></span>
+                    <span class="admin-sidebar__badge" data-admin-count="payouts"
+                          th:attr="data-server-count=${cnt},hidden=${cnt == null or cnt <= 0 ? 'hidden' : null}"
+                          th:text="${cnt != null and cnt > 0 ? cnt : ''}"></span>
                 </a>
                 <a class="admin-sidebar__item" href="/admin/audit-logs" th:href="@{/admin/audit-logs}" th:classappend="${active == &#x27;/admin/audit-logs&#x27; ? &#x27;is-active&#x27; : &#x27;&#x27;}" th:attr="aria-current=${active == &#x27;/admin/audit-logs&#x27; ? &#x27;page&#x27; : null}">
                     <span class="admin-sidebar__item-copy"><img class="admin-sidebar__icon" src="/assets/icons/activity-log.svg" alt="" th:src="@{/assets/icons/activity-log.svg}"><span class="admin-sidebar__item-label">Nhật ký hệ thống</span></span>
