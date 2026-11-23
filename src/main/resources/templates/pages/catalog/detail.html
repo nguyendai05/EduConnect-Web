@@ -19,6 +19,7 @@
         <link rel="stylesheet" href="/css/components/form/input.css" th:href="@{/css/components/form/input.css}">
         <link rel="stylesheet" href="/css/components/form/radio.css" th:href="@{/css/components/form/radio.css}">
         <link rel="stylesheet" href="/css/pages/catalog/detail.css" th:href="@{/css/pages/catalog/detail.css}">
+        <link rel="stylesheet" href="/css/components/domain/review/review-section.css" th:href="@{/css/components/domain/review/review-section.css}">
 
 <link rel="stylesheet" th:href="@{/css/pages/dat-render.css}">
 </th:block>
@@ -114,6 +115,8 @@
                             <div class="info-row"><dt class="info-row__label" th:text="|Điều khoản (phiên bản ${detail.termsVersion})|">Điều khoản</dt><dd class="info-row__value catalog-detail-terms" th:text="${detail.termsText}">Điều khoản</dd></div>
                         </dl>
                     </section>
+
+                    <th:block th:replace="~{fragments/review-section :: publicList(${offeringReviews}, '/catalog/detail', ${offering.id})}"></th:block>
                 </div>
 
                 <!-- Cột đặt khóa học (Sidebar) -->
