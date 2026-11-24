@@ -1,139 +1,218 @@
 <!doctype html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/admin :: page(~{::title}, &#x27;/admin/reports&#x27;, ~{::styles}, ~{::content}, ~{::scripts}, ~{::headScripts}, true)}">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/admin :: page(~{::title}, '/admin/reports', ~{::styles}, ~{::content}, ~{::scripts}, ~{::headScripts}, false)}">
 <head>
-<title>Xử lý báo cáo &amp; tranh chấp | Edu Connect</title>
+<title>Chi tiết báo cáo &amp; tranh chấp | Edu Connect</title>
 <th:block th:fragment="styles">
 <link rel="stylesheet" href="/css/utilities.css" th:href="@{/css/utilities.css}">
 <link rel="stylesheet" href="/css/components/layout/admin-sidebar.css" th:href="@{/css/components/layout/admin-sidebar.css}">
 <link rel="stylesheet" href="/css/components/layout/admin-header.css" th:href="@{/css/components/layout/admin-header.css}">
-<link rel="stylesheet" href="/css/components/navigation/breadcrumb.css" th:href="@{/css/components/navigation/breadcrumb.css}">
 <link rel="stylesheet" href="/css/components/action/button.css" th:href="@{/css/components/action/button.css}">
-<link rel="stylesheet" href="/css/components/action/component-icon.css" th:href="@{/css/components/action/component-icon.css}">
 <link rel="stylesheet" href="/css/components/data-display/card.css" th:href="@{/css/components/data-display/card.css}">
 <link rel="stylesheet" href="/css/components/data-display/avatar.css" th:href="@{/css/components/data-display/avatar.css}">
 <link rel="stylesheet" href="/css/components/data-display/info-row.css" th:href="@{/css/components/data-display/info-row.css}">
-<link rel="stylesheet" href="/css/components/data-display/file-attachment-item.css" th:href="@{/css/components/data-display/file-attachment-item.css}">
 <link rel="stylesheet" href="/css/components/data-display/tag.css" th:href="@{/css/components/data-display/tag.css}">
+<link rel="stylesheet" href="/css/components/form/input.css" th:href="@{/css/components/form/input.css}">
 <link rel="stylesheet" href="/css/components/form/textarea.css" th:href="@{/css/components/form/textarea.css}">
-<link rel="stylesheet" href="/css/components/form/radio.css" th:href="@{/css/components/form/radio.css}">
 <link rel="stylesheet" href="/css/components/feedback/badge.css" th:href="@{/css/components/feedback/badge.css}">
 <link rel="stylesheet" href="/css/components/feedback/alert.css" th:href="@{/css/components/feedback/alert.css}">
-<link rel="stylesheet" href="/css/components/feedback/modal.css" th:href="@{/css/components/feedback/modal.css}">
-<link rel="stylesheet" href="/css/components/feedback/toast.css" th:href="@{/css/components/feedback/toast.css}">
 <link rel="stylesheet" href="/css/components/feedback/empty-state.css" th:href="@{/css/components/feedback/empty-state.css}">
 <link rel="stylesheet" href="/css/layouts.css" th:href="@{/css/layouts.css}">
+<link rel="stylesheet" href="/css/pages/profile/live.css" th:href="@{/css/pages/profile/live.css}">
 <link rel="stylesheet" href="/css/pages/admin/report-detail.css" th:href="@{/css/pages/admin/report-detail.css}">
 </th:block>
 <th:block th:fragment="headScripts">
-
 </th:block>
 <th:block th:fragment="scripts">
 <script src="/js/core/route.js" defer th:src="@{/js/core/route.js}"></script>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('fixtures')}"></th:block>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('store')}"></th:block>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('tutor-review-data')}"></th:block>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('payout-data')}"></th:block>
-<script src="/js/core/admin-sidebar.js" defer th:src="@{/js/core/admin-sidebar.js}"></script>
-<script src="/js/core/admin-header.js" defer th:src="@{/js/core/admin-header.js}"></script>
-<script src="/js/core/radio.js" defer th:src="@{/js/core/radio.js}"></script>
-<script src="/js/core/modal.js" defer th:src="@{/js/core/modal.js}"></script>
-<script src="/js/core/toast.js" defer th:src="@{/js/core/toast.js}"></script>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('report-data')}"></th:block>
 <script src="/js/pages/admin/report-detail.js" defer th:src="@{/js/pages/admin/report-detail.js}"></script>
 </th:block>
 </head>
 <body class="report-detail-page" th:fragment="content">
     <a class="report-detail__skip-link" href="#report-main">Đến nội dung chính</a>
-    <div class="admin-shell" data-component="admin-shell" data-report-detail>
+    <div class="admin-shell">
         <th:block th:replace="~{fragments/sidebar-admin :: sidebar(${active}, 'v1')}"></th:block>
         <th:block th:replace="~{fragments/header-admin :: header(${active}, 'v7')}"></th:block>
         <main class="admin-shell__workspace" id="report-main" tabindex="-1">
             <div class="admin-shell__content report-detail">
+                <section class="pl-messages" aria-live="polite">
+                    <div class="alert alert--success" role="status" th:if="${success != null}"><p th:text="${success}"></p></div>
+                    <div class="alert alert--error" role="alert" th:if="${pageError != null}"><p th:text="${pageError}"></p></div>
+                </section>
+
+                <div class="empty-state" th:if="${detail == null}">
+                    <span class="empty-state__icon" aria-hidden="true"></span>
+                    <h1 class="empty-state__title">Không tìm thấy báo cáo cần xem</h1>
+                    <p class="empty-state__description">Báo cáo không tồn tại hoặc mã vụ việc trong đường dẫn không hợp lệ.</p>
+                    <a class="button button--outline" th:href="@{/admin/reports}">Về danh sách báo cáo</a>
+                </div>
+
+                <th:block th:if="${detail != null}">
                 <header class="report-detail__header">
                     <div>
                         <div class="report-detail__title-row">
-                            <h1 data-detail-heading>Xử lý báo cáo</h1>
-                            <span class="badge badge--info" data-detail-status>Mới tiếp nhận</span>
-                            <span class="badge" data-detail-severity></span>
-                            <span class="badge badge--danger" data-detail-lock hidden>Khoản đang giữ</span>
+                            <h1 th:text="${'Xử lý báo cáo ' + detail.publicCode}">Xử lý báo cáo</h1>
+                            <span class="badge" th:classappend="${detail.statusBadge()}" th:text="${detail.statusLabel()}">Trạng thái</span>
+                            <span class="badge badge--neutral" th:text="${detail.reasonLabel()}">Lý do</span>
                         </div>
-                        <p><span data-detail-viewing>Đang xem vụ việc BC-2026-041.</span></p>
+                        <p th:text="${'Tiếp nhận lúc ' + detail.createdLabel() + ' (UTC+7)' + (detail.assignedAdminName != null ? ' · Người thụ lý: ' + detail.assignedAdminName : '')}">Thông tin</p>
                     </div>
-                    <a class="button button--secondary" href="/admin/reports" th:href="@{/admin/reports}"><span class="report-detail__back-arrow" aria-hidden="true">←</span>Quay lại danh sách</a>
+                    <a class="button button--secondary" th:href="@{/admin/reports}">
+                        <span class="report-detail__back-arrow" aria-hidden="true">←</span>Quay lại danh sách
+                    </a>
                 </header>
 
-                <div class="empty-state" data-component="empty-state" data-detail-not-found hidden><span class="empty-state__icon" aria-hidden="true"></span><h2 class="empty-state__title">Không còn vụ việc nào để xử lý</h2><p class="empty-state__description">Quay lại danh sách báo cáo để chọn vụ việc.</p><a class="button button--outline" href="/admin/reports" th:href="@{/admin/reports}">Về danh sách báo cáo</a></div>
-                <section class="alert alert--warning" tabindex="-1" aria-live="polite" data-detail-fallback hidden><span class="alert__icon" aria-hidden="true"></span><div class="alert__content"><h2 class="alert__title">Mã vụ việc trong đường dẫn không hợp lệ</h2><p class="alert__message" data-fallback-message></p></div></section>
-                <section class="alert alert--contextual" tabindex="-1" aria-live="polite" data-detail-decision hidden><span class="alert__icon" aria-hidden="true"></span><div class="alert__content"><h2 class="alert__title" data-decision-title></h2><p class="alert__message" data-decision-description></p></div></section>
-
-                <div class="report-detail__layout" data-detail-content>
+                <div class="report-detail__layout">
                     <div class="report-detail__sections">
                         <section class="card" aria-labelledby="report-overview-heading">
                             <header class="card__header report-detail__section-heading">
-                                <span class="report-detail__section-icon" aria-hidden="true"><img src="/assets/icons/receipt.svg" alt="" th:src="@{/assets/icons/receipt.svg}"></span>
+                                <span class="report-detail__section-icon" aria-hidden="true"><img th:src="@{/assets/icons/receipt.svg}" alt=""></span>
                                 <h2 class="card__title" id="report-overview-heading">1. Tổng quan báo cáo</h2>
-                                <span class="tag report-detail__section-pill" data-detail-code>BC-2026-041</span>
+                                <span class="tag report-detail__section-pill" th:text="${detail.publicCode}">REPORT</span>
                             </header>
                             <div class="card__body">
                                 <dl class="report-detail__needs-grid">
-                                    <div class="info-row info-row--stacked report-detail__info"><dt class="info-row__label">Người báo cáo</dt><dd class="info-row__value" data-detail-reporter></dd></div>
-                                    <div class="info-row info-row--stacked report-detail__info"><dt class="info-row__label">Đối tượng liên quan</dt><dd class="info-row__value" data-detail-reported></dd></div>
-                                    <div class="info-row info-row--stacked report-detail__info"><dt class="info-row__label">Loại phản ánh</dt><dd class="info-row__value" data-detail-type></dd></div>
-                                    <div class="info-row info-row--stacked report-detail__info"><dt class="info-row__label">Phạm vi</dt><dd class="info-row__value" data-detail-scope></dd></div>
-                                    <div class="info-row info-row--stacked report-detail__info"><dt class="info-row__label" data-detail-reference-label>Hợp đồng liên quan</dt><dd class="info-row__value" data-detail-reference></dd></div>
-                                    <div class="info-row info-row--stacked report-detail__info"><dt class="info-row__label">Thời điểm tiếp nhận</dt><dd class="info-row__value"><time data-detail-created></time></dd></div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Người báo cáo</dt>
+                                        <dd class="info-row__value" th:text="${detail.reporterName}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Đối tượng bị báo cáo</dt>
+                                        <dd class="info-row__value" th:text="${detail.targetName}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Nhóm lý do</dt>
+                                        <dd class="info-row__value" th:text="${detail.reasonLabel()}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Hợp đồng liên quan</dt>
+                                        <dd class="info-row__value" th:text="${detail.contract != null ? detail.contract.publicCode : 'Không gắn hợp đồng'}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Thời điểm tiếp nhận</dt>
+                                        <dd class="info-row__value" th:text="${detail.createdLabel() + ' (UTC+7)'}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Người thụ lý</dt>
+                                        <dd class="info-row__value" th:text="${detail.assignedAdminName != null ? detail.assignedAdminName : 'Chưa phân công'}"></dd>
+                                    </div>
                                 </dl>
                                 <figure class="report-detail__quote">
                                     <figcaption class="report-detail__label">Nội dung người báo cáo cung cấp</figcaption>
-                                    <blockquote data-detail-description></blockquote>
+                                    <blockquote th:text="${detail.description}"></blockquote>
                                 </figure>
-
                             </div>
                         </section>
 
                         <section class="card" aria-labelledby="report-parties-heading">
                             <header class="card__header report-detail__section-heading">
-                                <span class="report-detail__section-icon" aria-hidden="true"><img src="/assets/icons/shield-user.svg" alt="" th:src="@{/assets/icons/shield-user.svg}"></span>
+                                <span class="report-detail__section-icon" aria-hidden="true"><img th:src="@{/assets/icons/shield-user.svg}" alt=""></span>
                                 <h2 class="card__title" id="report-parties-heading">2. Các bên liên quan</h2>
-                                <span class="tag report-detail__section-pill" data-detail-parties-count>0 bên</span>
+                                <span class="tag report-detail__section-pill">2 tài khoản</span>
                             </header>
-                            <div class="card__body"><ul class="report-detail__parties" data-detail-parties></ul></div>
+                            <div class="card__body">
+                                <ul class="report-detail__parties">
+                                    <li class="report-detail__party">
+                                        <span class="avatar avatar--small" aria-hidden="true" th:text="${detail.reporterInitials()}">NB</span>
+                                        <div>
+                                            <strong th:text="${detail.reporterName}">Người báo cáo</strong>
+                                            <small th:text="${'Người báo cáo · ' + detail.reporterRoleLabel}"></small>
+                                            <small th:text="${detail.reporterEmail}"></small>
+                                            <small><a th:href="@{/admin/manage(tab='users',q=${detail.reporterEmail})}">Kiểm tra tài khoản</a></small>
+                                        </div>
+                                    </li>
+                                    <li class="report-detail__party">
+                                        <span class="avatar avatar--small" aria-hidden="true" th:text="${detail.targetInitials()}">ĐT</span>
+                                        <div>
+                                            <strong th:text="${detail.targetName}">Đối tượng</strong>
+                                            <small th:text="${'Bị báo cáo · ' + detail.targetRoleLabel}"></small>
+                                            <small th:text="${detail.targetEmail}"></small>
+                                            <small><a th:href="@{/admin/manage(tab='users',q=${detail.targetEmail})}">Quản lý trạng thái tài khoản</a></small>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </div>
+                        </section>
+
+                        <section class="card" aria-labelledby="report-contract-heading" th:if="${detail.contract != null}">
+                            <header class="card__header report-detail__section-heading">
+                                <span class="report-detail__section-icon" aria-hidden="true"><img th:src="@{/assets/icons/receipt.svg}" alt=""></span>
+                                <h2 class="card__title" id="report-contract-heading">3. Hợp đồng &amp; ký quỹ liên quan</h2>
+                                <span class="tag report-detail__section-pill" th:text="${detail.contract.contractStatusLabel()}">Trạng thái</span>
+                            </header>
+                            <div class="card__body">
+                                <dl class="report-detail__needs-grid">
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Mã hợp đồng / đơn</dt>
+                                        <dd class="info-row__value" th:text="${detail.contract.publicCode + ' / ' + detail.contract.orderCode}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Khóa học / lớp</dt>
+                                        <dd class="info-row__value" th:text="${detail.contract.title}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Tổng giá trị đơn</dt>
+                                        <dd class="info-row__value" th:text="${detail.contract.formattedTotal()}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Ký quỹ đang giữ</dt>
+                                        <dd class="info-row__value" th:text="${detail.contract.formattedHeld()}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Đã giải ngân cho gia sư</dt>
+                                        <dd class="info-row__value" th:text="${detail.contract.formattedReleased()}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--stacked report-detail__info">
+                                        <dt class="info-row__label">Chi tiết đơn trên nền tảng</dt>
+                                        <dd class="info-row__value"><a th:href="@{/admin/manage(tab='orders',q=${detail.contract.orderCode})}">Xem đơn đăng ký</a></dd>
+                                    </div>
+                                </dl>
+                            </div>
                         </section>
 
                         <section class="card" aria-labelledby="report-evidence-heading">
                             <header class="card__header report-detail__section-heading">
-                                <span class="report-detail__section-icon" aria-hidden="true"><img src="/assets/icons/chat-attachment.svg" alt="" th:src="@{/assets/icons/chat-attachment.svg}"></span>
-                                <h2 class="card__title" id="report-evidence-heading">3. Minh chứng (Evidence)</h2>
-                                <span class="tag report-detail__section-pill" data-detail-evidence-count>0 tệp</span>
+                                <span class="report-detail__section-icon" aria-hidden="true"><img th:src="@{/assets/icons/chat-attachment.svg}" alt=""></span>
+                                <h2 class="card__title" id="report-evidence-heading">Minh chứng riêng tư đính kèm</h2>
+                                <span class="tag report-detail__section-pill" th:text="${detail.evidence.size() + ' tệp'}">0 tệp</span>
                             </header>
                             <div class="card__body">
-                                <ol class="report-detail__evidence" data-detail-evidence></ol>
-
-                            </div>
-                        </section>
-
-                        <section class="card" aria-labelledby="report-thread-heading" data-detail-thread-card hidden>
-                            <header class="card__header report-detail__section-heading">
-                                <span class="report-detail__section-icon" aria-hidden="true"><img src="/assets/icons/message.svg" alt="" th:src="@{/assets/icons/message.svg}"></span>
-                                <h2 class="card__title" id="report-thread-heading">4. Trao đổi liên quan (trích xuất)</h2>
-                                <span class="tag report-detail__section-pill">Bản trích xuất minh họa</span>
-                            </header>
-                            <div class="card__body">
-                                <ol class="report-detail__thread" data-detail-thread></ol>
-
+                                <p class="pl-muted" th:if="${detail.evidence.isEmpty()}">Người báo cáo không đính kèm tệp minh chứng nào.</p>
+                                <ul class="pl-list" th:unless="${detail.evidence.isEmpty()}">
+                                    <li class="pl-file" th:each="f : ${detail.evidence}">
+                                        <span class="pl-kind" th:text="${f.kind()}">PDF</span>
+                                        <div class="pl-file__info">
+                                            <strong th:text="${f.originalName}">minh-chung.pdf</strong>
+                                            <span class="pl-muted" th:text="${f.sizeLabel() + ' · ' + f.uploadedLabel()}"></span>
+                                        </div>
+                                        <a class="button button--outline button--small"
+                                           th:href="@{/files/private/{id}(id=${f.fileId})}"
+                                           target="_blank" rel="noopener">Mở xem</a>
+                                    </li>
+                                </ul>
                             </div>
                         </section>
 
                         <section class="card" aria-labelledby="report-timeline-heading">
                             <header class="card__header report-detail__section-heading">
-                                <span class="report-detail__section-icon" aria-hidden="true"><img src="/assets/icons/clock.svg" alt="" th:src="@{/assets/icons/clock.svg}"></span>
-                                <h2 class="card__title" id="report-timeline-heading">5. Lịch sử và trạng thái xử lý</h2>
-                                <span class="tag report-detail__section-pill" data-detail-timeline-state>Chưa có kết luận</span>
+                                <span class="report-detail__section-icon" aria-hidden="true"><img th:src="@{/assets/icons/clock.svg}" alt=""></span>
+                                <h2 class="card__title" id="report-timeline-heading">Tiến trình &amp; kết luận xử lý</h2>
+                                <span class="tag report-detail__section-pill" th:text="${detail.statusLabel()}">Trạng thái</span>
                             </header>
                             <div class="card__body">
-                                <ol class="report-detail__steps" aria-label="Các bước của vòng đời vụ việc" data-detail-steps></ol>
-                                <ol class="report-detail__timeline" data-detail-timeline></ol>
-
+                                <ol class="report-detail__steps" aria-label="Các bước vòng đời vụ việc">
+                                    <li class="report-detail__step"
+                                        th:classappend="${detail.isOpen() ? 'is-current' : 'is-done'}">Mới tiếp nhận</li>
+                                    <li class="report-detail__step"
+                                        th:classappend="${detail.isInvestigating() ? 'is-current' : (detail.isTerminal() ? 'is-done' : '')}">Đang xác minh</li>
+                                    <li class="report-detail__step"
+                                        th:classappend="${detail.isTerminal() ? 'is-current' : ''}"
+                                        th:text="${detail.status.name() == 'DISMISSED' ? 'Đã bác bỏ' : 'Đã xử lý'}">Đã xử lý</li>
+                                </ol>
+                                <figure class="report-detail__quote" th:if="${detail.terminal}">
+                                    <figcaption class="report-detail__label"
+                                                th:text="${'Kết luận của ' + (detail.resolvedByName != null ? detail.resolvedByName : 'Quản trị viên') + ' lúc ' + detail.resolvedLabel() + ' (UTC+7)'}"></figcaption>
+                                    <blockquote th:text="${detail.resolution}"></blockquote>
+                                </figure>
                             </div>
                         </section>
                     </div>
@@ -141,74 +220,97 @@
                     <aside class="card report-detail__actions" aria-labelledby="report-actions-heading">
                         <header class="card__header">
                             <p class="report-detail__label">Hành động quản trị</p>
-                            <h2 class="card__title" id="report-actions-heading">Quyết định giải quyết tranh chấp</h2>
-
+                            <h2 class="card__title" id="report-actions-heading">Giải quyết báo cáo</h2>
                         </header>
                         <div class="card__body">
                             <section class="report-detail__summary" aria-label="Tóm tắt vụ việc">
-                                <h3>Tóm tắt vụ việc</h3>
+                                <h3>Trạng thái hiện tại</h3>
                                 <dl>
-                                    <div class="info-row info-row--compact"><dt class="info-row__label">Báo cáo</dt><dd class="info-row__value"><span class="badge" data-summary-status></span></dd></div>
-                                    <div class="info-row info-row--compact"><dt class="info-row__label">Mức độ</dt><dd class="info-row__value"><span class="badge" data-summary-severity></span></dd></div>
-                                    <div class="info-row info-row--compact"><dt class="info-row__label">Khoản đang giữ</dt><dd class="info-row__value" data-summary-money></dd></div>
-                                    <div class="info-row info-row--compact"><dt class="info-row__label">Người thụ lý</dt><dd class="info-row__value" data-summary-assignee></dd></div>
+                                    <div class="info-row info-row--compact">
+                                        <dt class="info-row__label">Trạng thái</dt>
+                                        <dd class="info-row__value"><span class="badge" th:classappend="${detail.statusBadge()}" th:text="${detail.statusLabel()}"></span></dd>
+                                    </div>
+                                    <div class="info-row info-row--compact">
+                                        <dt class="info-row__label">Phiên bản</dt>
+                                        <dd class="info-row__value" th:text="${'#' + detail.version}"></dd>
+                                    </div>
+                                    <div class="info-row info-row--compact" th:if="${detail.assignedAdminName != null}">
+                                        <dt class="info-row__label">Thụ lý</dt>
+                                        <dd class="info-row__value" th:text="${detail.assignedAdminName}"></dd>
+                                    </div>
                                 </dl>
                             </section>
 
-                            <fieldset class="radio-field report-detail__options">
-                                <legend class="report-detail__options-legend">Chọn phương án xử lý</legend>
-                                <div data-resolution-options></div>
-                            </fieldset>
-                            <p class="report-detail__option-detail" data-resolution-detail>Chọn một phương án để xem mô tả tác động.</p>
+                            <th:block th:if="${detail.canDecide()}">
+                                <form method="post" th:action="@{/admin/report-detail(id=${detail.id})}"
+                                      th:if="${detail.canInvestigate()}"
+                                      data-confirm-form="Tiếp nhận xác minh vụ việc này và chuyển trạng thái sang Đang xác minh?">
+                                    <input type="hidden" name="action" value="investigate">
+                                    <input type="hidden" name="version" th:value="${detail.version}">
+                                    <button class="button button--secondary" type="submit">
+                                        <img th:src="@{/assets/icons/shield-alert.svg}" alt="">Chuyển sang đang xác minh
+                                    </button>
+                                </form>
 
-                            <div class="textarea-field">
-                                <div class="textarea-field__label-row"><label class="textarea-field__label" for="report-decision-note">Kết luận xử lý <span class="textarea-field__required" aria-hidden="true">*</span></label><span class="textarea-field__counter" data-note-count>0/600</span></div>
-                                <textarea class="textarea-control" id="report-decision-note" rows="5" maxlength="600" minlength="10" required aria-describedby="report-note-help report-note-error" placeholder="Nhập căn cứ đối chiếu và kết luận của quản trị viên…" data-decision-note></textarea>
-                                <p class="textarea-field__help" id="report-note-help">Bắt buộc với thao tác kết luận, từ 10 đến 600 ký tự, dùng làm căn cứ lưu vết kiểm toán. Không ghi thông tin cá nhân nhạy cảm.</p>
-                                <p class="report-detail__error" role="alert" id="report-note-error" data-note-error hidden></p>
-                            </div>
+                                <form method="post" th:action="@{/admin/report-detail(id=${detail.id})}" data-report-decision-form>
+                                    <input type="hidden" name="version" th:value="${detail.version}">
+                                    <div class="textarea-field">
+                                        <div class="textarea-field__label-row">
+                                            <label class="textarea-field__label" for="report-decision-note">Kết luận xử lý <span class="textarea-field__required" aria-hidden="true">*</span></label>
+                                            <span class="textarea-field__counter" data-decision-count>0/1500</span>
+                                        </div>
+                                        <textarea class="textarea-control" id="report-decision-note" name="resolution" rows="5"
+                                                  minlength="10" maxlength="1500" required
+                                                  placeholder="Nhập kết luận đối chiếu minh chứng (tối thiểu 10 ký tự)…"
+                                                  th:text="${form != null ? form.resolution : ''}"></textarea>
+                                        <p class="textarea-field__help">Bắt buộc khi xác nhận xử lý hoặc bác bỏ báo cáo (10–1.500 ký tự). Nội dung được lưu nhật ký và gửi cho các bên liên quan.</p>
+                                    </div>
+                                    <button class="button button--primary" type="submit" name="action" value="resolve">
+                                        <img th:src="@{/assets/icons/verified.svg}" alt="">Xác nhận xử lý
+                                    </button>
+                                    <button class="button button--outline" type="submit" name="action" value="dismiss">
+                                        <img th:src="@{/assets/icons/cancel.svg}" alt="">Bác báo cáo (không đủ căn cứ)
+                                    </button>
+                                </form>
 
-                            <button class="button button--secondary" type="button" data-action-investigate><img src="/assets/icons/shield-alert.svg" alt="" th:src="@{/assets/icons/shield-alert.svg}">Chuyển sang đang xác minh</button>
-                            <button class="button button--primary" type="button" data-action-resolve><img src="/assets/icons/verified.svg" alt="" th:src="@{/assets/icons/verified.svg}">Xác nhận xử lý</button>
-                            <button class="button button--outline" type="button" data-action-dismiss><img src="/assets/icons/cancel.svg" alt="" th:src="@{/assets/icons/cancel.svg}">Bác báo cáo (không có căn cứ)</button>
-                            <p class="report-detail__action-help" data-action-help>Chọn phương án và nhập kết luận trước khi ghi nhận quyết định.</p>
+                                <section class="alert alert--warning report-detail__immutable" aria-label="Lưu ý quy trình kết luận">
+                                    <span class="alert__icon" aria-hidden="true"></span>
+                                    <div class="alert__content">
+                                        <h3 class="alert__title">Kết luận một lần</h3>
+                                        <p class="alert__message">Sau khi chốt Đã xử lý hoặc Đã bác bỏ, trạng thái vụ việc được khóa. Kết luận không tự động chuyển tiền hay khóa tài khoản.</p>
+                                    </div>
+                                </section>
+                            </th:block>
 
-                            <section class="alert alert--warning report-detail__immutable" aria-label="Cảnh báo tính bất biến của quyết định">
-                                <span class="alert__icon" aria-hidden="true"></span>
-                                <div class="alert__content"><h3 class="alert__title">Cảnh báo bất biến</h3><p class="alert__message">Một vụ việc chỉ được kết luận một lần duy nhất. Sau khi xác nhận, trạng thái hiển thị không thể đảo ngược trong phiên làm việc này.</p></div>
+                            <th:block th:if="${detail.terminal}">
+                                <div class="alert alert--contextual">
+                                    <span class="alert__icon" aria-hidden="true"></span>
+                                    <div class="alert__content">
+                                        <h3 class="alert__title">Vụ việc đã đóng</h3>
+                                        <p class="alert__message" th:text="${'Kết luận lúc ' + detail.resolvedLabel() + ' bởi ' + (detail.resolvedByName != null ? detail.resolvedByName : 'Quản trị viên')}"></p>
+                                    </div>
+                                </div>
+                            </th:block>
+
+                            <section class="report-detail__summary" th:if="${detail.contract != null and detail.contract.refundable()}" aria-labelledby="refund-box-title">
+                                <h3 id="refund-box-title">Hoàn tiền ký quỹ tách riêng</h3>
+                                <p class="pl-hint" th:text="${'Hợp đồng ' + detail.contract.publicCode + ' đang giữ ' + detail.contract.formattedHeld() + '. Thao tác này hủy hợp đồng và hoàn phần chưa giải ngân về ví học viên theo chính sách.'}"></p>
+                                <form method="post" th:action="@{/contract/refund}" data-confirm-form="Xác nhận hủy hợp đồng này và hoàn phần tiền ký quỹ chưa giải ngân cho học viên?">
+                                    <input type="hidden" name="contract" th:value="${detail.contract.contractId}">
+                                    <input type="hidden" name="returnTo" th:value="${'/admin/report-detail?id=' + detail.id}">
+                                    <div class="pl-field">
+                                        <label for="refund-reason">Lý do hoàn tiền (5–400 ký tự)</label>
+                                        <span class="input-control"><input class="input-control__input" id="refund-reason" name="reason" type="text" minlength="5" maxlength="400" required th:value="${'Theo kết quả xử lý báo cáo ' + detail.publicCode}"></span>
+                                    </div>
+                                    <button class="button button--outline" type="submit">Hoàn phần chưa giải ngân</button>
+                                </form>
                             </section>
                         </div>
-
                     </aside>
                 </div>
-                <noscript><p class="empty-state__description">Vui lòng bật JavaScript để tải đúng vụ việc và sử dụng các thao tác xử lý.</p></noscript>
+                </th:block>
             </div>
         </main>
-
-        <dialog class="modal" id="report-resolve-modal" aria-labelledby="resolve-modal-title" data-component="modal">
-            <div class="modal__surface"><header class="modal__header"><span class="modal__icon modal__icon--confirm" aria-hidden="true"></span><div class="modal__heading"><h2 id="resolve-modal-title">Xác nhận xử lý vụ việc</h2></div><button class="modal__close" type="button" aria-label="Đóng xác nhận xử lý" data-modal-close>×</button></header>
-                <div class="modal__body"><p>Sau khi xác nhận, vụ việc chuyển sang Đã xử lý và không thể kết luận lần thứ hai.</p><dl><div class="info-row"><dt class="info-row__label">Mã vụ việc</dt><dd class="info-row__value" data-resolve-id></dd></div><div class="info-row"><dt class="info-row__label">Phương án đã chọn</dt><dd class="info-row__value" data-resolve-option></dd></div><div class="info-row"><dt class="info-row__label">Khoản đang giữ</dt><dd class="info-row__value" data-resolve-money></dd></div></dl><p class="modal__note" data-resolve-note></p><p class="report-detail__error" role="alert" data-modal-error="resolve" hidden></p></div>
-                <footer class="modal__footer"><button class="modal__button modal__button--secondary" type="button" data-modal-close>Xem lại</button><button class="modal__button modal__button--primary" type="button" data-modal-confirm>Chốt kết luận</button></footer>
-            </div>
-        </dialog>
-        <dialog class="modal" id="report-dismiss-modal" aria-labelledby="dismiss-modal-title" data-component="modal">
-            <div class="modal__surface"><header class="modal__header"><span class="modal__icon modal__icon--danger" aria-hidden="true"></span><div class="modal__heading"><h2 id="dismiss-modal-title">Bác báo cáo</h2></div><button class="modal__close" type="button" aria-label="Đóng xác nhận bác báo cáo" data-modal-close>×</button></header>
-                <div class="modal__body"><p>Vụ việc chuyển sang Đã bác bỏ và khoản đang giữ (nếu có) trở lại trạng thái bình thường.</p><dl><div class="info-row"><dt class="info-row__label">Mã vụ việc</dt><dd class="info-row__value" data-dismiss-id></dd></div><div class="info-row"><dt class="info-row__label">Người báo cáo</dt><dd class="info-row__value" data-dismiss-reporter></dd></div></dl><p class="modal__note" data-dismiss-note></p><p class="report-detail__error" role="alert" data-modal-error="dismiss" hidden></p></div>
-                <footer class="modal__footer"><button class="modal__button modal__button--secondary" type="button" data-modal-close>Xem lại</button><button class="modal__button modal__button--danger" type="button" data-modal-confirm>Xác nhận bác bỏ</button></footer>
-            </div>
-        </dialog>
-        <dialog class="modal" id="report-investigate-modal" aria-labelledby="investigate-modal-title" data-component="modal">
-            <div class="modal__surface"><header class="modal__header"><span class="modal__icon modal__icon--confirm" aria-hidden="true"></span><div class="modal__heading"><h2 id="investigate-modal-title">Chuyển hồ sơ sang đang xác minh</h2></div><button class="modal__close" type="button" aria-label="Đóng xác nhận chuyển trạng thái" data-modal-close>×</button></header>
-                <div class="modal__body"><p>Hồ sơ được gán cho quản trị viên và chuyển sang Đang xác minh. Chưa ghi nhận kết luận.</p><dl><div class="info-row"><dt class="info-row__label">Mã vụ việc</dt><dd class="info-row__value" data-investigate-id></dd></div><div class="info-row"><dt class="info-row__label">Mức độ</dt><dd class="info-row__value" data-investigate-severity></dd></div></dl><p class="report-detail__error" role="alert" data-modal-error="investigate" hidden></p></div>
-                <footer class="modal__footer"><button class="modal__button modal__button--secondary" type="button" data-modal-close>Xem lại</button><button class="modal__button modal__button--primary" type="button" data-modal-confirm>Xác nhận chuyển</button></footer>
-            </div>
-        </dialog>
-        <dialog class="modal" id="report-evidence-modal" aria-labelledby="evidence-modal-title" data-component="modal">
-            <div class="modal__surface"><header class="modal__header"><span class="modal__icon modal__icon--info" aria-hidden="true"></span><div class="modal__heading"><h2 id="evidence-modal-title">Minh chứng đính kèm</h2></div><button class="modal__close" type="button" aria-label="Đóng cửa sổ minh chứng" data-modal-close>×</button></header>
-                <div class="modal__body"><div class="report-detail__preview" data-evidence-preview aria-hidden="true"><span class="component-icon component-icon--image" aria-hidden="true"></span></div><dl><div class="info-row"><dt class="info-row__label">Tên tệp</dt><dd class="info-row__value" data-evidence-name></dd></div><div class="info-row"><dt class="info-row__label">Loại minh chứng</dt><dd class="info-row__value" data-evidence-kind></dd></div><div class="info-row"><dt class="info-row__label">Thông tin</dt><dd class="info-row__value" data-evidence-meta></dd></div></dl></div>
-                <footer class="modal__footer"><button class="modal__button modal__button--secondary" type="button" data-modal-close>Đóng cửa sổ</button></footer>
-            </div>
-        </dialog>
     </div>
     <th:block th:replace="${scripts}"></th:block>
 </body>

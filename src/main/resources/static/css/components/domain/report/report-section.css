@@ -1,0 +1,118 @@
+/* DAI-05: kiểu dáng gọn nhẹ cho khối gửi và theo dõi báo cáo vi phạm */
+.report-section {
+  display: grid;
+  gap: var(--space-4, 1rem);
+}
+
+.report-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+}
+
+.report-section__head h2 {
+  margin: 0;
+  font-size: var(--font-size-lg, 1.125rem);
+}
+
+.report-section__list {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-section__item {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-md, 0.5rem);
+  background: var(--color-surface-low, #f8fafc);
+}
+
+.report-section__item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+}
+
+.report-section__code {
+  font-weight: 700;
+  font-size: var(--font-size-sm, 0.875rem);
+}
+
+.report-section__meta {
+  margin: 0;
+  color: var(--color-text-secondary, #64748b);
+  font-size: var(--font-size-xs, 0.75rem);
+}
+
+.report-section__desc {
+  margin: 0;
+  font-size: var(--font-size-sm, 0.875rem);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.report-section__resolution {
+  margin: 0;
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border-left: 3px solid var(--color-primary, #1f6f5b);
+  background: var(--color-surface, #ffffff);
+  font-size: var(--font-size-xs, 0.75rem);
+  line-height: 1.6;
+}
+
+.report-panel__details {
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius-md, 0.5rem);
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  background: var(--color-surface, #ffffff);
+}
+
+.report-panel__details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--color-primary-hover, #175444);
+}
+
+.report-form {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  margin-top: var(--space-3, 0.75rem);
+}
+
+.report-form__field {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+}
+
+.report-form__field label {
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: 600;
+}
+
+.report-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+}
+
+.report-tutor-card {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+
+.report-tutor-card h3 {
+  margin: 0;
+  font-size: var(--font-size-base, 1rem);
+}

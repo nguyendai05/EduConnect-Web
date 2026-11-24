@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/user :: page(~{::title}, 'none', ~{::styles}, ~{::content}, ~{::scripts}, ~{::headScripts}, false)}">
+<head>
+<title>Chi tiết báo cáo của tôi · Edu Connect</title>
+<th:block th:fragment="styles">
+<link rel="stylesheet" th:href="@{/css/utilities.css}">
+<link rel="stylesheet" th:href="@{/css/layouts.css}">
+<link rel="stylesheet" th:href="@{/css/components/action/button.css}">
+<link rel="stylesheet" th:href="@{/css/components/feedback/alert.css}">
+<link rel="stylesheet" th:href="@{/css/components/feedback/badge.css}">
+<link rel="stylesheet" th:href="@{/css/components/layout/user-header.css}">
+<link rel="stylesheet" th:href="@{/css/components/layout/account-footer.css}">
+<link rel="stylesheet" th:href="@{/css/pages/profile/live.css}">
+<link rel="stylesheet" th:href="@{/css/components/domain/report/report-section.css}">
+</th:block>
+<th:block th:fragment="headScripts">
+</th:block>
+<th:block th:fragment="scripts">
+<script th:src="@{/js/core/route.js}" defer></script>
+<script th:src="@{/js/core/user-header.js}" defer></script>
+</th:block>
+</head>
+<body class="profile-page" th:fragment="content">
+    <th:block th:replace="~{fragments/header-user :: header(${active}, 'v1')}"></th:block>
+    <main class="user-shell__main">
+        <div class="user-shell__content pl">
+            <h1 class="sr-only">Chi tiết báo cáo của tôi</h1>
+
+            <section class="pl-messages" aria-live="polite">
+                <div class="alert alert--success" role="status" th:if="${success != null}"><p th:text="${success}"></p></div>
+                <div class="alert alert--error" role="alert" th:if="${pageError != null}"><p th:text="${pageError}"></p></div>
+            </section>
+
+            <section class="pl-card" th:if="${detail == null}">
+                <h2>Không tìm thấy báo cáo</h2>
+                <p class="pl-muted">Báo cáo không tồn tại hoặc bạn không có quyền xem.</p>
+                <div class="pl-actions"><a class="button button--outline" th:href="@{/reports}">Quay lại Báo cáo của tôi</a></div>
+            </section>
+
+            <section class="pl-card report-section" th:if="${detail != null}">
+                <div class="report-section__head">
+                    <div>
+                        <h2 th:text="${'Báo cáo ' + detail.publicCode}">Chi tiết báo cáo</h2>
+                        <p class="pl-hint" th:text="${'Gửi lúc ' + detail.createdLabel() + ' (UTC+7)'}"></p>
+                    </div>
+                    <div class="pl-actions">
+                        <span class="badge" th:classappend="${detail.statusBadge()}" th:text="${detail.statusLabel()}">Trạng thái</span>
+                        <a class="button button--outline button--small" th:href="@{/reports}">Danh sách báo cáo</a>
+                    </div>
+                </div>
+
+                <div class="pl-grid">
+                    <div class="report-section__item">
+                        <span class="report-section__meta">Đối tượng bị báo cáo</span>
+                        <strong th:text="${detail.targetName + ' (' + detail.targetRoleLabel + ')'}"></strong>
+                    </div>
+                    <div class="report-section__item">
+                        <span class="report-section__meta">Nhóm lý do</span>
+                        <strong th:text="${detail.reasonLabel()}"></strong>
+                    </div>
+                    <div class="report-section__item" th:if="${detail.contract != null}">
+                        <span class="report-section__meta">Hợp đồng liên quan</span>
+                        <strong th:text="${detail.contract.publicCode + ' — ' + detail.contract.title}"></strong>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Nội dung đã gửi</h3>
+                    <p class="report-section__desc" th:text="${detail.description}"></p>
+                </div>
+
+                <div>
+                    <h3>Minh chứng đã đính kèm (<span th:text="${detail.evidence.size()}">0</span> tệp)</h3>
+                    <p class="pl-muted" th:if="${detail.evidence.isEmpty()}">Không có tệp minh chứng đính kèm.</p>
+                    <ul class="pl-list" th:unless="${detail.evidence.isEmpty()}">
+                        <li class="pl-file" th:each="f : ${detail.evidence}">
+                            <span class="pl-kind" th:text="${f.kind()}">PDF</span>
+                            <div class="pl-file__info">
+                                <strong th:text="${f.originalName}">minh-chung.pdf</strong>
+                                <span class="pl-muted" th:text="${f.sizeLabel() + ' · ' + f.uploadedLabel()}"></span>
+                            </div>
+                            <a class="button button--outline button--small"
+                               th:href="@{/files/private/{id}(id=${f.fileId})}"
+                               target="_blank" rel="noopener">Mở xem</a>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="report-section__resolution" th:if="${detail.terminal}">
+                    <strong th:text="${'Kết luận của quản trị viên (' + detail.resolvedLabel() + ' UTC+7)'}"></strong>
+                    <p th:text="${detail.resolution}"></p>
+                </div>
+                <p class="pl-hint" th:unless="${detail.terminal}">
+                    Báo cáo hiện đang ở trạng thái <strong th:text="${detail.statusLabel()}"></strong>. Bạn sẽ nhận thông báo khi quản trị viên có kết luận.
+                </p>
+            </section>
+        </div>
+    </main>
+    <th:block th:replace="~{fragments/footer-account :: footer(${active}, 'v1')}"></th:block>
+    <th:block th:replace="${scripts}"></th:block>
+</body>
+</html>
