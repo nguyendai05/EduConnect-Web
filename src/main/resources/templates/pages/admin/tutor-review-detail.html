@@ -75,6 +75,7 @@
         </div>
 
         <aside class="pl-card">
+            <th:block th:replace="~{fragments/ai-moderation :: detailCard(${aiDetail}, ${currentAdminUrl})}"></th:block>
             <h2>Quyết định duyệt</h2>
             <div th:if="${profile.status.name() == 'APPROVED' or profile.status.name() == 'REJECTED'}">
                 <p><strong th:text="${profile.status.name() == 'APPROVED' ? 'Đã duyệt' : 'Đã từ chối'}"></strong>

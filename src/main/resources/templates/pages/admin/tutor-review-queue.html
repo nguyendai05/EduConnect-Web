@@ -27,6 +27,7 @@
 <main class="admin-shell__workspace"><div class="admin-shell__content pl">
     <h1 class="sr-only">Hàng đợi duyệt gia sư</h1>
     <section class="pl-messages" aria-live="polite">
+        <div class="alert alert--success" role="status" th:if="${success != null}"><p th:text="${success}"></p></div>
         <div class="alert alert--error" role="alert" th:if="${pageError != null}"><p th:text="${pageError}"></p></div>
     </section>
 
@@ -47,6 +48,8 @@
         <button class="button button--primary" type="submit">Tìm</button>
     </form>
 
+    <th:block th:replace="~{fragments/ai-moderation :: queueToolbar(${aiSummary}, ${currentAdminUrl})}"></th:block>
+
     <p class="pl-card" th:if="${queue.rows.isEmpty()}" th:text="${q.isEmpty() ? 'Không có hồ sơ nào ở trạng thái này.' : 'Không có hồ sơ nào khớp từ khóa.'}">Trống</p>
 
     <div class="pl-queue" th:unless="${queue.rows.isEmpty()}">
@@ -56,6 +59,7 @@
                 <p class="pl-muted" th:text="${row.email}">email</p>
                 <p th:text="${row.headline.isEmpty() ? '(Chưa có tiêu đề)' : row.headline}">Tiêu đề</p>
                 <p class="pl-muted" th:text="${(row.subjects == null ? 'Chưa chọn môn' : row.subjects) + ' · ' + row.experienceYears + ' năm kinh nghiệm · ' + row.evidenceCount + ' minh chứng · cập nhật ' + row.updatedLabel() + ' (UTC+7)'}"></p>
+                <th:block th:replace="~{fragments/ai-moderation :: rowBadge(${row.userId})}"></th:block>
             </div>
             <a class="button button--outline" th:href="@{/admin/tutor-review-detail(id=${row.userId})}" th:text="${row.status.name() == 'PENDING' ? 'Xem và duyệt' : 'Xem hồ sơ'}">Xem</a>
         </article>

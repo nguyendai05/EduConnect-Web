@@ -442,10 +442,14 @@ class TutorProfileMySqlTest {
         assertThrows(ServiceProblem.class,
                 () -> auditLogs.load(admin, "all", "x".repeat(101), "all", "all", null, null, "newest", 0),
                 "Từ khóa quá 100 ký tự phải báo lỗi 400");
-        statisticsDashboardAndTutorRevenuePreserveInvariantsAndRoleIsolation(admin, user("TUTOR"), learner);
+        statisticsDashboardAndTutorRevenuePreserveInvariantsAndRoleIsolation(admin, user("TUTOR"), user("LEARNER"));
     }
 
     @Autowired com.educonnect.admin.service.StatisticsService statistics;
+    @Autowired com.educonnect.review.service.ReviewService reviewService;
+    @Autowired com.educonnect.report.service.ReportService reportService;
+    @Autowired com.educonnect.moderation.repository.AiModerationRepository aiModerationRepo;
+    @Autowired com.educonnect.moderation.service.ModerationService moderationService;
 
     void statisticsDashboardAndTutorRevenuePreserveInvariantsAndRoleIsolation(
             AccountPrincipal admin, AccountPrincipal tutor, AccountPrincipal learner) {
@@ -474,5 +478,94 @@ class TutorProfileMySqlTest {
         var invalidTutorRev = statistics.tutorRevenue(tutor, "2026-10-20", "2026-10-01", "tutorNetReleased");
         assertTrue(invalidTutorRev.series().invalid());
         assertEquals("from-after-to", invalidTutorRev.series().invalidReason());
+
+        // DAI-04 (A08): kiểm tra đọc tổng hợp đánh giá công khai & trả về rỗng an toàn khi gia sư mới chưa có đánh giá
+        var emptySection = reviewService.forTutor(tutor.getId(), 0);
+        assertFalse(emptySection.summary().hasReviews());
+        assertEquals(0L, emptySection.totalElements());
+        var batch = reviewService.tutorRatings(List.of(tutor.getId()));
+        assertTrue(batch.containsKey(tutor.getId()));
+        assertFalse(batch.get(tutor.getId()).hasReviews());
+
+        // DAI-05 (TC05, A09): tạo báo cáo kèm minh chứng riêng tư, kiểm quyền đọc tệp và quy trình ADMIN xử lý
+        reportFlowPreservesPrivacyAuditAndConstraints(admin, tutor, learner);
+    }
+
+    void reportFlowPreservesPrivacyAuditAndConstraints(
+            AccountPrincipal admin, AccountPrincipal tutor, AccountPrincipal learner) {
+        var tp = em.find(com.educonnect.tutor.domain.TutorProfile.class, tutor.getId());
+        tp.setReviewStatus(TutorReviewStatus.APPROVED);
+        tp.setReviewedBy(admin.getId());
+        tp.setReviewedAt(Instant.now());
+        em.flush();
+
+        // BS01 (V11): kiểm thử ghi upsert và đối chiếu phiên bản bảng ai_moderation_results trên MySQL thật
+        aiModerationRepo.upsert(new com.educonnect.moderation.repository.AiModerationRepository.StoredResult(
+                null,
+                com.educonnect.moderation.domain.ModerationTargetType.TUTOR_PROFILE,
+                tutor.getId(),
+                tp.getVersion(),
+                "a".repeat(64),
+                "ANALYZED",
+                com.educonnect.moderation.domain.ModerationTriageGroup.SAFE_TO_APPROVE,
+                com.educonnect.moderation.domain.ModerationLabel.CLEAN,
+                new java.math.BigDecimal("0.94500"),
+                new java.math.BigDecimal("0.02500"),
+                new java.math.BigDecimal("0.03000"),
+                null,
+                "Hồ sơ hợp lệ",
+                null,
+                "phobert-base-educonnect-v1",
+                22,
+                Instant.now()));
+        var queueAi = moderationService.loadQueueBadges(
+                admin,
+                com.educonnect.moderation.domain.ModerationTargetType.TUTOR_PROFILE,
+                List.of(tutor.getId()),
+                false);
+        assertEquals(
+                com.educonnect.moderation.domain.ModerationTriageGroup.SAFE_TO_APPROVE,
+                queueAi.badges().get(tutor.getId()).triageGroup());
+
+        var outsider = user("LEARNER");
+        var form = new com.educonnect.report.dto.ReportCreateForm();
+        form.setTargetUserId(tutor.getId());
+        form.setReasonCode("CONDUCT");
+        form.setDescription("Báo cáo mẫu từ MySQL test kiểm tra minh chứng và nhật ký.");
+        var upload = new MockMultipartFile("files", "evidence.pdf", "application/pdf", PDF);
+
+        var created = reportService.submit(learner, form, List.of(upload));
+        var myDetail = reportService.myReportDetail(learner, created.id());
+        assertEquals(com.educonnect.admin.domain.ReportStatus.OPEN, myDetail.status());
+        assertEquals(1, myDetail.evidence().size());
+        Long fileId = myDetail.evidence().get(0).fileId();
+
+        assertEquals(PDF.length, files.open(learner, fileId).size());
+        assertEquals(PDF.length, files.open(admin, fileId).size());
+        assertThrows(ServiceProblem.class, () -> files.open(outsider, fileId));
+        assertThrows(ServiceProblem.class, () -> reportService.myReportDetail(outsider, created.id()));
+
+        var inv = new com.educonnect.report.dto.ReportDecisionForm();
+        inv.setAction("investigate");
+        inv.setVersion(myDetail.version());
+        assertEquals(com.educonnect.admin.domain.ReportStatus.INVESTIGATING,
+                reportService.decide(admin, created.id(), inv));
+
+        var afterInv = reportService.adminDetail(admin, String.valueOf(created.id()));
+        var resolve = new com.educonnect.report.dto.ReportDecisionForm();
+        resolve.setAction("resolve");
+        resolve.setVersion(afterInv.version());
+        resolve.setResolution("Đã kiểm tra minh chứng và chốt kết luận xử lý hợp lệ.");
+        assertEquals(com.educonnect.admin.domain.ReportStatus.RESOLVED,
+                reportService.decide(admin, created.id(), resolve));
+        // Idempotent khi gửi lại đúng quyết định; đổi sang kết luận khác bị chặn 409 Conflict
+        assertEquals(com.educonnect.admin.domain.ReportStatus.RESOLVED,
+                reportService.decide(admin, created.id(), resolve));
+        var overwrite = new com.educonnect.report.dto.ReportDecisionForm();
+        overwrite.setAction("dismiss");
+        overwrite.setVersion(afterInv.version());
+        overwrite.setResolution("Thử ghi đè kết luận đã chốt trước đó.");
+        assertEquals(409, assertThrows(ServiceProblem.class,
+                () -> reportService.decide(admin, created.id(), overwrite)).getStatus().value());
     }
 }
