@@ -6,8 +6,9 @@ Chủ luồng: Nguyễn Xuân Đại. Phạm vi: phần quản trị người d�
 
 | Method | URL | Vai trò | Ý nghĩa |
 |---|---|---|---|
-| GET | `/admin/manage?tab=&q=&role=&status=&type=&page=` | ADMIN | Danh sách thực thể toàn nền tảng theo 3 tab (`users`, `offerings`, `orders`), tìm kiếm theo từ khóa, lọc trạng thái/vai trò/loại hình, phân trang 10 dòng/trang kèm bộ đếm tổng trên từng tab. |
-| POST | `/admin/manage/account-status` | ADMIN | Đổi trạng thái tài khoản (`ACTIVE`, `LOCKED`, `DISABLED`) có kiểm `version` (`user_accounts`) và bắt buộc lý do ≥ 10 ký tự khi khóa hoặc vô hiệu hóa. |
+| GET | `/admin/manage?tab=&q=&role=&status=&type=&page=` | ADMIN | Danh sách thực thể toàn nền tảng theo 3 tab (`users`, `offerings`, `orders`), tìm kiếm theo từ khóa, lọc trạng thái/vai trò/loại hình, hiển thị ký quỹ đang giữ trên từng đơn và phân trang 10 dòng/trang. |
+| POST | `/admin/manage/users/{id}/status` | ADMIN | Đổi trạng thái tài khoản (`ACTIVE`, `LOCKED`, `DISABLED`) có kiểm `version` (`user_accounts`), bắt buộc lý do ≥ 10 ký tự, thu hồi phiên tức thì và tự động gửi email thông báo kèm hướng dẫn liên hệ hỗ trợ. |
+| POST | `/contract/refund` | ADMIN | Hoàn tiền ký quỹ phần buổi chưa giải ngân & đóng hợp đồng/đơn `CANCELLED` trực tiếp từ hộp thoại *Hoàn tiền & hủy* tại `/admin/manage?tab=orders` (hoặc `/admin/report-detail`). |
 | GET/POST | `/admin/offering-review-detail?id=` | ADMIN | Xem chi tiết khóa học + lịch học và quyết định duyệt (`action=approve`, chuyển `IN_REVIEW` → `PUBLISHED`) hoặc từ chối (`action=reject`, chuyển `IN_REVIEW` → `REJECTED`, bắt buộc lý do ≥ 10 ký tự) kèm `version` (`offerings`). |
 | GET | `/admin/audit-logs?group=&q=&actor=&range=&from=&to=&sort=&page=` | ADMIN | Nhật ký hệ thống chỉ đọc (read-only), lọc theo nhóm nghiệp vụ (`all`, `tutor`, `offering`, `job`, `account`, `order`, `dispute`), từ khóa, vai trò người thực hiện, khoảng thời gian theo múi giờ Việt Nam (`UTC+7`), sắp xếp mới nhất/cũ nhất và xem chi tiết JSON đã che trường nhạy cảm. |
 
@@ -16,10 +17,11 @@ Chủ luồng: Nguyễn Xuân Đại. Phạm vi: phần quản trị người d�
 - **Kiểm quyền tại máy chủ**: Mọi thao tác đọc/ghi trong `AdminManageService`, `OfferingReviewService` và `AuditLogService` đều gọi `AccountGuard.require(principal, "ADMIN")` bên cạnh cấu hình URL `/admin/**` trong `SecurityConfig`.
 - **Khóa/mở khóa/vô hiệu hóa tài khoản (`AdminManageService.changeStatus`)**:
   - Khóa bản ghi `user_accounts` bằng `PESSIMISTIC_WRITE` và kiểm `version`; nếu lệch phiên bản trả `409 Conflict` kèm hướng dẫn tải lại trang.
-  - Không cho phép quản trị viên tự khóa hoặc tự vô hiệu hóa tài khoản của chính mình.
-  - Khi chuyển sang `LOCKED` hoặc `DISABLED`, bắt buộc nhập lý do ≥ 10 ký tự và tăng `authentication_version` thêm 1 để thu hồi ngay các phiên đăng nhập hiện có của tài khoản đó (`AccountPrincipalValidator`).
-  - Gửi lặp cùng trạng thái trả kết quả thành công mà không tăng `authentication_version` hay ghi nhật ký trùng.
-  - Ghi bản ghi `audit_logs` (`action_code = 'USER_STATUS_CHANGE'`, metadata gồm `previousStatus`, `newStatus`, `previousVersion`, `resultingVersion`, `reason`) trong cùng transaction.
+  - Không cho phép quản trị viên tự khóa/vô hiệu hóa tài khoản của chính mình hoặc đổi trạng thái tài khoản có vai trò `ADMIN` khác.
+  - Bắt buộc nhập lý do `10–500` ký tự và tăng `authentication_version` thêm 1 để `SessionAccountFilter` thu hồi ngay các phiên đăng nhập hiện có của tài khoản đó.
+  - Gửi email tự động định dạng kép HTML + UTF-8 qua `AccountStatusMailSender` (`app.mail.support-email`, mặc định `support@educonnect.vn`, gắn `Reply-To` và `Resend-Idempotency-Key`) thông báo rõ mã tài khoản, thời gian áp dụng (`UTC+7`), lý do cụ thể và hướng dẫn liên hệ Bộ phận Hỗ trợ khi có thắc mắc/khiếu nại. Nếu hộp thư thử nghiệm lỗi SMTP, giao dịch khóa tài khoản không bị rollback.
+  - Gửi lặp cùng trạng thái trả kết quả an toàn mà không tăng `authentication_version`, không gửi lặp email hay ghi nhật ký trùng.
+  - Ghi bản ghi `audit_logs` (`action_code = 'USER_STATUS_CHANGE'`, metadata gồm `from`, `to`, `reason`, `emailNotice`) và `notifications` (`ACCOUNT_STATUS`) trong cùng transaction.
 - **Duyệt khóa học (`OfferingReviewService.decide`)**:
   - Khóa bản ghi `offerings` bằng `PESSIMISTIC_WRITE`, kiểm `version` và chỉ cho phép xử lý khi khóa học đang ở trạng thái `IN_REVIEW`.
   - Chỉ cho phép duyệt công khai (`PUBLISHED`) khi hồ sơ gia sư sở hữu khóa học đã ở trạng thái `APPROVED` và tài khoản gia sư đang `ACTIVE`, đã xác minh email.
@@ -37,8 +39,9 @@ Các luồng nghiệp vụ ghi nhận thao tác quan trọng thông qua entity `
 - `OFFERING_REVIEW` (`OfferingReviewService`) -> nhóm `offering`, liên kết `/admin/offering-review-detail?id={offeringId}`.
 - `JOB_REVIEW` (`JobReviewService`) -> nhóm `job`, liên kết `/admin/job-review-detail?id={jobId}`.
 - `USER_STATUS_CHANGE` (`AdminManageService`) -> nhóm `account`, liên kết `/admin/manage?tab=users&q={publicCode}`.
-- `ORDER_CREATED` -> nhóm `order`, liên kết `/admin/manage?tab=orders&q={orderCode}`.
-- `REPORT_CREATED`, `REPORT_DECIDED` -> nhóm `dispute`, liên kết `/admin/reports`.
+- `ORDER_CREATED`, `CONTRACT_COMPLETED`, `CONTRACT_CANCEL_REQUESTED`, `CONTRACT_REFUND` -> nhóm `order`, liên kết `/admin/manage?tab=orders`.
+- `REPORT_CREATED`, `REPORT_INVESTIGATED`, `REPORT_DECIDED` -> nhóm `dispute`, liên kết `/admin/report-detail?id={reportId}`.
+- `AI_BULK_APPROVE` (`ModerationService`) -> tổng hợp lượt duyệt nhanh có giám sát từ trợ lý AI `BS01`.
 
 ## Dữ liệu và lệch so với giao diện mẫu
 

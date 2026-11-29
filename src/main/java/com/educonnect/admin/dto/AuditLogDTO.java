@@ -98,7 +98,15 @@ public record AuditLogDTO(
                 case "USER_STATUS_CHANGE" -> "Đổi trạng thái tài khoản";
                 case "ORDER_CREATED" -> "Tạo đơn đăng ký học";
                 case "REPORT_CREATED" -> "Tạo báo cáo vi phạm";
+                case "REPORT_INVESTIGATED" -> "Tiếp nhận xác minh báo cáo";
                 case "REPORT_DECIDED" -> "Xử lý báo cáo vi phạm";
+                case "REVIEW_CREATED" -> "Gửi đánh giá khóa học";
+                case "REVIEW_UPDATED" -> "Cập nhật đánh giá khóa học";
+                case "REVIEW_MODERATED" -> "Kiểm duyệt đánh giá";
+                case "AI_BULK_APPROVE" -> "Duyệt hàng loạt (AI hỗ trợ)";
+                case "CONTRACT_COMPLETED" -> "Hoàn thành hợp đồng học";
+                case "CONTRACT_CANCEL_REQUESTED" -> "Yêu cầu hủy hợp đồng";
+                case "CONTRACT_REFUND" -> "Hoàn tiền & hủy hợp đồng";
                 default -> actionCode;
             };
         }

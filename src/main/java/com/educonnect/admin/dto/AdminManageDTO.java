@@ -100,8 +100,24 @@ public final class AdminManageDTO {
             String status, // Trạng thái hiện tại.
             String titles, // Các tiêu đề dịch vụ hoặc lớp trong đơn hàng.
             String paymentStatus, // Trạng thái thanh toán của đơn hàng.
-            Instant createdAt // Thời điểm tạo bản ghi.
+            Instant createdAt, // Thời điểm tạo bản ghi.
+            Long refundableContractId, // ID hợp đồng đang giữ ký quỹ có thể hoàn tiền.
+            BigDecimal escrowHeld // Số dư ký quỹ chưa giải ngân hiện tại của đơn.
     ) {
+        public OrderRow(Long id, String publicCode, String learnerName, BigDecimal total,
+                        String status, String titles, String paymentStatus, Instant createdAt) {
+            this(id, publicCode, learnerName, total, status, titles, paymentStatus, createdAt, null, BigDecimal.ZERO);
+        }
+
+        public boolean canRefund() {
+            return refundableContractId != null
+                    && escrowHeld != null && escrowHeld.signum() > 0
+                    && ("PAID".equals(status) || "IN_PROGRESS".equals(status) || "CANCELLATION_PENDING".equals(status));
+        }
+
+        public String escrowLabel() {
+            return escrowHeld != null && escrowHeld.signum() > 0 ? money(escrowHeld) : "0 ₫";
+        }
         public String statusLabel() {
             return switch (status) {
                 case "AWAITING_PAYMENT" -> "Chờ thanh toán"; case "PAID" -> "Đã thanh toán"; case "IN_PROGRESS" -> "Đang thực hiện";

@@ -97,7 +97,7 @@
         </div>
     </div>
     <dialog class="modal pl-dialog" aria-labelledby="status-dialog-title" data-status-dialog>
-        <form class="modal__surface" method="post" data-status-form>
+        <form class="modal__surface" method="post" th:action="@{/admin/manage}" data-status-form>
             <header class="modal__header"><h2 class="modal__heading" id="status-dialog-title">Đổi trạng thái tài khoản</h2></header>
             <div class="modal__body pl-stack">
                 <p><strong data-status-name></strong> · hiện <span data-status-current></span></p>
@@ -110,7 +110,7 @@
                     <label for="status-reason">Lý do (bắt buộc, ít nhất 10 ký tự, được ghi vào nhật ký)</label>
                     <textarea class="textarea-control" id="status-reason" name="reason" rows="4" maxlength="500"></textarea>
                 </div>
-                <p class="pl-hint">Khóa hoặc vô hiệu hóa sẽ thu hồi các phiên đang đăng nhập của người này.</p>
+                <p class="pl-hint">Khóa hoặc vô hiệu hóa sẽ thu hồi ngay các phiên đang đăng nhập và tự động gửi email thông báo (kèm lý do &amp; hướng dẫn liên hệ hỗ trợ) tới người dùng.</p>
             </div>
             <footer class="modal__footer">
                 <button class="button button--outline" type="button" data-status-cancel>Hủy</button>
@@ -158,6 +158,7 @@
         <th:block th:if="${pendingOfferings != null and pendingOfferings > 0}"> ·
             <a th:href="@{/admin/manage(tab='offerings',status='IN_REVIEW')}" th:text="${pendingOfferings + ' khóa học chờ duyệt'}"></a></th:block>
     </p>
+    <th:block th:replace="~{fragments/ai-moderation :: queueToolbar(${aiSummary}, ${currentAdminUrl})}"></th:block>
     <p class="pl-card" th:if="${offerings.empty}">Không có khóa học phù hợp.</p>
     <div class="table-frame" th:unless="${offerings.empty}">
         <div class="table-wrapper table-wrapper--flat" role="region" aria-label="Danh sách khóa học, cuộn ngang để xem đầy đủ" tabindex="0">
@@ -165,7 +166,7 @@
                 <caption class="table__caption table__caption--sr-only">Khóa học (dịch vụ và lớp nhóm) với gia sư, giá và trạng thái.</caption>
                 <thead><tr>
                     <th scope="col">Khóa học</th><th scope="col">Gia sư</th><th scope="col">Loại / Môn</th>
-                    <th scope="col" class="pl-num">Giá</th><th scope="col">Trạng thái</th><th scope="col">Cập nhật</th><th scope="col" class="table__action-heading">Thao tác</th>
+                    <th scope="col" class="pl-num">Giá</th><th scope="col">Trạng thái</th><th scope="col">Gợi ý AI</th><th scope="col">Cập nhật</th><th scope="col" class="table__action-heading">Thao tác</th>
                 </tr></thead>
                 <tbody>
                 <tr th:each="o : ${offerings.rows}">
@@ -174,6 +175,7 @@
                     <td th:text="${o.typeLabel() + ' · ' + o.subject}"></td>
                     <td class="pl-num pl-nowrap"><strong th:text="${o.priceLabel()}"></strong><small th:text="${o.sessionCount + ' buổi'}"></small></td>
                     <td><span class="badge" th:classappend="${o.badge()}" th:text="${o.statusLabel()}">Trạng thái</span></td>
+                    <td><th:block th:replace="~{fragments/ai-moderation :: rowBadge(${o.id})}"></th:block></td>
                     <td class="pl-nowrap" th:text="${o.updatedLabel()}"></td>
                     <td class="table__action">
                         <a class="button button--primary button--small" th:href="@{/admin/offering-review-detail(id=${o.id})}" th:if="${o.status == 'IN_REVIEW'}">Xem và duyệt</a>
@@ -219,7 +221,7 @@
                 <caption class="table__caption table__caption--sr-only">Đơn đăng ký với học viên, khóa học, tổng tiền và trạng thái.</caption>
                 <thead><tr>
                     <th scope="col">Đơn</th><th scope="col">Học viên</th><th scope="col">Khóa học</th>
-                    <th scope="col" class="pl-num">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col">Thanh toán</th><th scope="col">Tạo lúc</th>
+                    <th scope="col" class="pl-num">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col">Thanh toán / Ký quỹ</th><th scope="col">Tạo lúc</th><th scope="col" class="table__action-heading">Thao tác</th>
                 </tr></thead>
                 <tbody>
                 <tr th:each="o : ${orders.rows}">
@@ -228,13 +230,41 @@
                     <td class="pl-clip" th:text="${o.titles != null ? o.titles : '—'}"></td>
                     <td class="pl-num pl-nowrap"><strong th:text="${o.totalLabel()}"></strong></td>
                     <td><span class="badge" th:classappend="${o.badge()}" th:text="${o.statusLabel()}">Trạng thái</span></td>
-                    <td th:text="${o.paymentLabel().replace('Thanh toán: ', '')}"></td>
+                    <td>
+                        <span th:text="${o.paymentLabel().replace('Thanh toán: ', '')}"></span>
+                        <small class="pl-muted" th:if="${o.canRefund()}" th:text="${' · Ký quỹ giữ: ' + o.escrowLabel()}"></small>
+                    </td>
                     <td class="pl-nowrap" th:text="${o.createdLabel()}"></td>
+                    <td class="table__action">
+                        <button class="button button--outline button--small" type="button" data-refund-open
+                                th:if="${o.canRefund()}"
+                                th:attr="data-contract-id=${o.refundableContractId},data-order-code=${o.publicCode},data-learner-name=${o.learnerName},data-escrow-label=${o.escrowLabel()}">Hoàn tiền &amp; hủy</button>
+                        <span class="pl-muted" th:unless="${o.canRefund()}">—</span>
+                    </td>
                 </tr>
                 </tbody>
             </table>
         </div>
     </div>
+    <dialog class="modal pl-dialog" aria-labelledby="refund-dialog-title" data-refund-dialog>
+        <form class="modal__surface" method="post" th:action="@{/contract/refund}" data-refund-form>
+            <header class="modal__header"><h2 class="modal__heading" id="refund-dialog-title">Hoàn tiền phần chưa học &amp; hủy đơn</h2></header>
+            <div class="modal__body pl-stack">
+                <p>Đơn <strong data-refund-order></strong> · Học viên: <strong data-refund-learner></strong></p>
+                <p class="pl-hint">Số dư ký quỹ chưa giải ngân hiện tại: <strong data-refund-escrow></strong>. Các buổi đã giải ngân cho gia sư được giữ nguyên; phần chưa học sẽ hoàn vào ví EduConnect của học viên và đóng hợp đồng.</p>
+                <input type="hidden" name="contract">
+                <input type="hidden" name="returnTo" th:value="${'/admin/manage?tab=orders' + (status != null and !status.isEmpty() ? '&status=' + status : '') + (q != null and !q.isEmpty() ? '&q=' + q : '')}">
+                <div class="pl-field">
+                    <label for="order-refund-reason">Lý do hoàn tiền &amp; hủy hợp đồng (bắt buộc, 5–400 ký tự)</label>
+                    <textarea class="textarea-control" id="order-refund-reason" name="reason" rows="3" minlength="5" maxlength="400" required placeholder="Ví dụ: Xác nhận yêu cầu hủy của học viên, hoàn học phí các buổi chưa diễn ra…"></textarea>
+                </div>
+            </div>
+            <footer class="modal__footer">
+                <button class="button button--outline" type="button" data-refund-cancel>Đóng</button>
+                <button class="button button--danger" type="submit">Xác nhận hoàn tiền &amp; hủy</button>
+            </footer>
+        </form>
+    </dialog>
     <nav class="pl-nav" aria-label="Phân trang" th:unless="${orders.empty}">
         <a class="button button--outline" th:if="${orders.hasPrevious()}" th:href="@{/admin/manage(tab='orders',q=${q},status=${status},page=${orders.page - 1})}">Trang trước</a>
         <span th:text="${'Trang ' + (orders.page + 1) + ' / ' + orders.totalPages()}"></span>

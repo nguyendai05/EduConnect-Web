@@ -85,12 +85,11 @@ public class AuditLogService {
         appendDateRangeFilter(filter, where, safeRange, fromDate, toDate);
         appendKeywordFilter(filter, where, q);
 
-        String fromSql = """
-                 FROM audit_logs a
-                 LEFT JOIN user_accounts actor ON actor.id = a.actor_user_id
-                 LEFT JOIN user_accounts target_u ON target_u.id = a.target_user_id
-                 LEFT JOIN orders o ON o.id = a.order_id
-                 LEFT JOIN reports r ON r.id = a.report_id""";
+        String fromSql = " FROM audit_logs a"
+                + " LEFT JOIN user_accounts actor ON actor.id = a.actor_user_id"
+                + " LEFT JOIN user_accounts target_u ON target_u.id = a.target_user_id"
+                + " LEFT JOIN orders o ON o.id = a.order_id"
+                + " LEFT JOIN reports r ON r.id = a.report_id";
 
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + fromSql + filter, Long.class, where.toArray());
         String orderSql = "oldest".equals(safeSort)
@@ -230,6 +229,14 @@ public class AuditLogService {
                 String href = jobId != null ? "/admin/job-review-detail?id=" + jobId : "/admin/job-review-queue";
                 return new TargetView(label, ref, href);
             }
+            case "AI_BULK_APPROVE" -> {
+                String targetType = str(metadata.get("targetType"));
+                return switch (targetType) {
+                    case "TUTOR_PROFILE" -> new TargetView("Hàng đợi duyệt gia sư", "AI-BATCH", "/admin/tutor-review-queue");
+                    case "OFFERING" -> new TargetView("Danh sách duyệt khóa học", "AI-BATCH", "/admin/manage?tab=offerings");
+                    default -> new TargetView("Hàng đợi duyệt tin tìm gia sư", "AI-BATCH", "/admin/job-review-queue");
+                };
+            }
             case "USER_STATUS_CHANGE" -> {
                 String label = "Tài khoản" + (targetUserName != null && !targetUserName.isBlank() ? ": " + targetUserName : "");
                 String ref = targetUserCode != null ? targetUserCode : (targetUserId != null ? "#" + targetUserId : "");
@@ -242,7 +249,7 @@ public class AuditLogService {
                 if (reportId != null) {
                     String ref = reportCode != null && !reportCode.isBlank() ? reportCode : "RPT-" + reportId;
                     String label = "Báo cáo" + (targetUserName != null && !targetUserName.isBlank() ? " · " + targetUserName : "");
-                    return new TargetView(label, ref, "/admin/reports");
+                    return new TargetView(label, ref, "/admin/report-detail?id=" + reportId);
                 }
                 if (orderId != null) {
                     String ref = orderCode != null && !orderCode.isBlank() ? orderCode : "ORD-" + orderId;
@@ -267,8 +274,12 @@ public class AuditLogService {
         String reason = str(metadata.get("reason"));
         return switch (code) {
             case "USER_STATUS_CHANGE" -> {
-                String prev = accountStatusLabel(str(metadata.get("previousStatus")));
-                String next = accountStatusLabel(str(metadata.get("newStatus")));
+                String rawPrev = str(metadata.get("previousStatus"));
+                if (rawPrev.isEmpty()) rawPrev = str(metadata.get("from"));
+                String rawNext = str(metadata.get("newStatus"));
+                if (rawNext.isEmpty()) rawNext = str(metadata.get("to"));
+                String prev = accountStatusLabel(rawPrev);
+                String next = accountStatusLabel(rawNext);
                 yield prev + " → " + next + (reason.isEmpty() ? "" : " · Lý do: " + reason);
             }
             case "TUTOR_REVIEW", "OFFERING_REVIEW", "JOB_REVIEW" -> {
@@ -279,21 +290,76 @@ public class AuditLogService {
                 String prevVer = str(metadata.get("previousVersion"));
                 String nextVer = str(metadata.get("resultingVersion"));
                 String verLabel = !prevVer.isEmpty() && !nextVer.isEmpty() ? " (v" + prevVer + " → v" + nextVer + ")" : "";
-                yield decisionLabel + verLabel + (reason.isEmpty() ? "" : " · Lý do: " + reason);
+                boolean bulk = "true".equalsIgnoreCase(str(metadata.get("bulkModeration")));
+                yield decisionLabel + verLabel
+                        + (bulk ? " · Duyệt nhanh (AI)" : "")
+                        + (reason.isEmpty() ? "" : " · Lý do: " + reason);
+            }
+            case "AI_BULK_APPROVE" -> {
+                String count = str(metadata.get("approvedCount"));
+                String skipped = str(metadata.get("skippedCount"));
+                String modelVer = str(metadata.get("aiModelVersion"));
+                yield "Đã duyệt hàng loạt " + (count.isEmpty() ? "0" : count) + " mục hợp lệ"
+                        + (!skipped.isEmpty() && !"0".equals(skipped) ? " (bỏ qua " + skipped + " mục)" : "")
+                        + (modelVer.isEmpty() ? "" : " · Mô hình: " + modelVer);
             }
             case "TUTOR_PROFILE_SUBMIT", "TUTOR_PROFILE_REREVIEW" -> {
                 String prev = str(metadata.get("previousStatus"));
-                String ver = str(metadata.get("version"));
-                yield "Trạng thái trước: " + (prev.isEmpty() ? "—" : prev)
-                        + (ver.isEmpty() ? "" : " · Phiên bản v" + ver);
+                String ver = str(metadata.get("tutorVersion"));
+                if (ver.isEmpty()) ver = str(metadata.get("version"));
+                String reasonLabel = switch (reason) {
+                    case "professional-fields-changed" -> "Cập nhật thông tin chuyên môn";
+                    case "evidence-added" -> "Bổ sung tệp minh chứng";
+                    case "evidence-removed" -> "Gỡ bớt tệp minh chứng";
+                    default -> reason;
+                };
+                StringBuilder out = new StringBuilder();
+                if (!prev.isEmpty()) out.append("Trạng thái trước: ").append(prev);
+                if (!reasonLabel.isEmpty()) {
+                    if (!out.isEmpty()) out.append(" · ");
+                    out.append(reasonLabel);
+                }
+                if (!ver.isEmpty()) {
+                    if (!out.isEmpty()) out.append(" · ");
+                    out.append("Phiên bản v").append(ver);
+                }
+                yield out.isEmpty() ? "Gửi hồ sơ gia sư chờ duyệt" : out.toString();
             }
             case "ORDER_CREATED" -> {
                 String ord = orderCode != null && !orderCode.isBlank() ? orderCode : str(metadata.get("order_code"));
                 yield ord.isEmpty() ? "Tạo đơn đăng ký học mới" : "Mã đơn: " + ord;
             }
-            case "REPORT_CREATED", "REPORT_DECIDED" -> {
-                String rpt = reportCode != null && !reportCode.isBlank() ? reportCode : str(metadata.get("report_code"));
+            case "REPORT_CREATED", "REPORT_INVESTIGATED", "REPORT_DECIDED" -> {
+                String metaCode = str(metadata.get("report_code"));
+                String rpt = reportCode != null && !reportCode.isBlank() ? reportCode
+                        : !metaCode.isEmpty() ? metaCode : str(metadata.get("publicCode"));
+                String note = !reason.isEmpty() ? reason : switch (actionCode) {
+                    case "REPORT_INVESTIGATED" -> "Chuyển trạng thái Đang xác minh";
+                    default -> "";
+                };
                 yield (rpt.isEmpty() ? "Ghi nhận báo cáo" : "Mã báo cáo: " + rpt)
+                        + (note.isEmpty() ? "" : " · " + note);
+            }
+            case "REVIEW_CREATED" -> {
+                String stars = str(metadata.get("rating"));
+                String contractCode = str(metadata.get("contractCode"));
+                yield (stars.isEmpty() ? "Gửi đánh giá mới" : "Đánh giá " + stars + " sao")
+                        + (contractCode.isEmpty() ? "" : " · Hợp đồng " + contractCode);
+            }
+            case "REVIEW_UPDATED" -> {
+                String prevStars = str(metadata.get("previousRating"));
+                String stars = str(metadata.get("rating"));
+                String contractCode = str(metadata.get("contractCode"));
+                String starChange = !prevStars.isEmpty() && !stars.isEmpty() && !prevStars.equals(stars)
+                        ? prevStars + " → " + stars + " sao"
+                        : (!stars.isEmpty() ? stars + " sao" : "Cập nhật nhận xét");
+                yield "Cập nhật đánh giá (" + starChange + ")"
+                        + (contractCode.isEmpty() ? "" : " · Hợp đồng " + contractCode);
+            }
+            case "REVIEW_MODERATED" -> {
+                String prev = str(metadata.get("previousStatus"));
+                String next = str(metadata.get("newStatus"));
+                yield "Trạng thái: " + (prev.isEmpty() ? "—" : prev) + " → " + (next.isEmpty() ? "—" : next)
                         + (reason.isEmpty() ? "" : " · Lý do: " + reason);
             }
             default -> !reason.isEmpty() ? "Lý do: " + reason : "Bản ghi đối soát hệ thống";
@@ -312,12 +378,12 @@ public class AuditLogService {
     public static String toGroupCode(String actionCode) {
         if (actionCode == null) return "other";
         return switch (actionCode) {
-            case "TUTOR_REVIEW", "TUTOR_PROFILE_SUBMIT", "TUTOR_PROFILE_REREVIEW" -> "tutor";
+            case "TUTOR_REVIEW", "TUTOR_PROFILE_SUBMIT", "TUTOR_PROFILE_REREVIEW", "REVIEW_CREATED", "REVIEW_UPDATED" -> "tutor";
             case "OFFERING_REVIEW" -> "offering";
-            case "JOB_REVIEW" -> "job";
+            case "JOB_REVIEW", "AI_BULK_APPROVE" -> "job";
             case "USER_STATUS_CHANGE" -> "account";
             case "ORDER_CREATED" -> "order";
-            case "REPORT_CREATED", "REPORT_DECIDED" -> "dispute";
+            case "REPORT_CREATED", "REPORT_INVESTIGATED", "REPORT_DECIDED", "REVIEW_MODERATED" -> "dispute";
             default -> "other";
         };
     }
@@ -394,12 +460,12 @@ public class AuditLogService {
 
     private static void appendGroupFilter(StringBuilder filter, String group) {
         switch (group) {
-            case "tutor" -> filter.append(" AND a.action_code IN ('TUTOR_REVIEW', 'TUTOR_PROFILE_SUBMIT', 'TUTOR_PROFILE_REREVIEW')");
+            case "tutor" -> filter.append(" AND a.action_code IN ('TUTOR_REVIEW', 'TUTOR_PROFILE_SUBMIT', 'TUTOR_PROFILE_REREVIEW', 'REVIEW_CREATED', 'REVIEW_UPDATED')");
             case "offering" -> filter.append(" AND a.action_code = 'OFFERING_REVIEW'");
-            case "job" -> filter.append(" AND a.action_code = 'JOB_REVIEW'");
+            case "job" -> filter.append(" AND a.action_code IN ('JOB_REVIEW', 'AI_BULK_APPROVE')");
             case "account" -> filter.append(" AND a.action_code = 'USER_STATUS_CHANGE'");
             case "order" -> filter.append(" AND a.action_code = 'ORDER_CREATED'");
-            case "dispute" -> filter.append(" AND a.action_code IN ('REPORT_CREATED', 'REPORT_DECIDED')");
+            case "dispute" -> filter.append(" AND a.action_code IN ('REPORT_CREATED', 'REPORT_INVESTIGATED', 'REPORT_DECIDED', 'REVIEW_MODERATED')");
             default -> {}
         }
     }
@@ -451,12 +517,11 @@ public class AuditLogService {
         boolean ascii = q.chars().allMatch(c -> c < 128);
         Long refId = parseAuditId(q);
         if (ascii) {
-            filter.append("""
-                     AND (actor.display_name LIKE ? OR target_u.display_name LIKE ?
-                          OR CAST(a.metadata AS CHAR CHARACTER SET utf8mb4) LIKE ?
-                          OR a.action_code LIKE ? OR actor.email LIKE ? OR actor.public_code LIKE ?
-                          OR target_u.email LIKE ? OR target_u.public_code LIKE ?
-                          OR o.public_code LIKE ? OR r.public_code LIKE ?""");
+            filter.append(" AND (actor.display_name LIKE ? OR target_u.display_name LIKE ?"
+                    + " OR CAST(a.metadata AS CHAR CHARACTER SET utf8mb4) LIKE ?"
+                    + " OR a.action_code LIKE ? OR actor.email LIKE ? OR actor.public_code LIKE ?"
+                    + " OR target_u.email LIKE ? OR target_u.public_code LIKE ?"
+                    + " OR o.public_code LIKE ? OR r.public_code LIKE ?");
             for (int i = 0; i < 10; i++) where.add(like);
             if (refId != null) {
                 filter.append(" OR a.id = ?)");
@@ -465,9 +530,8 @@ public class AuditLogService {
                 filter.append(")");
             }
         } else {
-            filter.append("""
-                     AND (actor.display_name LIKE ? OR target_u.display_name LIKE ?
-                          OR CAST(a.metadata AS CHAR CHARACTER SET utf8mb4) LIKE ?)""");
+            filter.append(" AND (actor.display_name LIKE ? OR target_u.display_name LIKE ?"
+                    + " OR CAST(a.metadata AS CHAR CHARACTER SET utf8mb4) LIKE ?)");
             where.add(like);
             where.add(like);
             where.add(like);

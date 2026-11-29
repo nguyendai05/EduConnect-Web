@@ -52,6 +52,7 @@ app:
     max-sends-per-hour: ${EDUCONNECT_RESET_MAX_SENDS:5}
   mail:
     from: ${EDUCONNECT_MAIL_FROM:}
+    support-email: ${EDUCONNECT_SUPPORT_EMAIL:support@educonnect.vn}
   email-verification:
     ttl: 10m
     resend-cooldown: 60s
@@ -64,3 +65,10 @@ app:
     public-base-url: ${EDUCONNECT_PUBLIC_BASE_URL:http://localhost:8080}
     return-base-url: ${EDUCONNECT_PAYOS_RETURN_BASE_URL:}
     link-ttl: ${EDUCONNECT_PAYOS_LINK_TTL:15m}
+  moderation:
+    enabled: ${EDUCONNECT_AI_ENABLED:true}
+    base-url: ${EDUCONNECT_AI_BASE_URL:http://127.0.0.1:8090}
+    api-key: ${EDUCONNECT_AI_API_KEY:}
+    timeout-ms: ${EDUCONNECT_AI_TIMEOUT_MS:4000}
+    scan-limit: ${EDUCONNECT_AI_SCAN_LIMIT:25}
+    auto-analyze-detail: ${EDUCONNECT_AI_AUTO_ANALYZE_DETAIL:true}

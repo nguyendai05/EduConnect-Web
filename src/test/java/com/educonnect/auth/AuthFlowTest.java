@@ -37,8 +37,15 @@ import static org.hamcrest.Matchers.*;
 
 @WebMvcTest({AuthPageController.class, RegistrationController.class, EmailVerificationController.class,
         HomePageController.class, JobPageController.class,
+        com.educonnect.admin.web.AdminManagePageController.class,
         com.educonnect.admin.web.AuditLogsPageController.class,
-        com.educonnect.admin.web.DashboardPageController.class})
+        com.educonnect.admin.web.DashboardPageController.class,
+        com.educonnect.admin.web.ReportPageController.class,
+        com.educonnect.contract.web.ContractPageController.class,
+        com.educonnect.review.web.ReviewController.class,
+        com.educonnect.review.web.ReviewModelAdvice.class,
+        com.educonnect.report.web.ReportController.class,
+        com.educonnect.report.web.ReportModelAdvice.class})
 @ActiveProfiles("db-dev")
 @Import({DatabaseSecurityConfig.class, AccountUserDetailsService.class, RegistrationService.class})
 class AuthFlowTest {
@@ -48,8 +55,17 @@ class AuthFlowTest {
     @MockitoBean EmailVerificationService verification;
     @MockitoBean com.educonnect.job.service.JobService jobService;
     @MockitoBean com.educonnect.tutor.service.TutorDiscoveryService tutorDiscoveryService;
+    @MockitoBean com.educonnect.admin.service.AdminManageService adminManageService;
+    @MockitoBean com.educonnect.admin.service.OfferingReviewService offeringReviewService;
     @MockitoBean com.educonnect.admin.service.AuditLogService auditLogService;
     @MockitoBean com.educonnect.admin.service.StatisticsService statisticsService;
+    @MockitoBean com.educonnect.contract.service.ContractService contractService;
+    @MockitoBean com.educonnect.contract.service.ContractLifecycleService contractLifecycleService;
+    @MockitoBean com.educonnect.contract.service.ContractSessionService contractSessionService;
+    @MockitoBean com.educonnect.contract.service.ContractListService contractListService;
+    @MockitoBean com.educonnect.contract.service.ContractDocumentService contractDocumentService;
+    @MockitoBean com.educonnect.review.service.ReviewService reviewService;
+    @MockitoBean com.educonnect.report.service.ReportService reportService;
     UserAccount learner;
 
     @BeforeEach void account() {
@@ -121,12 +137,27 @@ class AuthFlowTest {
                 java.util.List.of());
         var dashboardDto = new com.educonnect.admin.dto.AdminDashboardDTO(
                 "06/11/2026 16:30", "16:30", 1,
-                java.util.List.of(), java.util.List.of(), java.util.List.of(),
+                java.util.List.of(new com.educonnect.admin.dto.AdminDashboardDTO.QueueItem(
+                        "tutor", "Hồ sơ gia sư", "tutor-verification.svg", 2L, "hồ sơ", "Chờ duyệt", "warning",
+                        "Mô tả", "Lý do", true, "/admin/tutor-review-queue?status=pending", "Xem hàng đợi")),
+                java.util.List.of(new com.educonnect.admin.dto.AdminDashboardDTO.MetricCard(
+                        "users", "Người dùng", "profile.svg", "count", java.math.BigDecimal.TEN, "tài khoản",
+                        null, "Tổng số", null, null, "/admin/manage?tab=users", "Xem người dùng")),
+                java.util.List.of(new com.educonnect.admin.dto.AdminDashboardDTO.MetricCard(
+                        "gmv", "Tổng giải ngân", "payment-copy.svg", "money", new java.math.BigDecimal("100000"), "VND",
+                        "success", "Tổng", null, null, "/admin/manage?tab=orders", "Xem đơn")),
                 "2026-05-01", "2026-10-31", "platformFeeReleased",
                 validSeries,
                 java.util.List.of(new com.educonnect.admin.dto.OrderStatusCountDTO("COMPLETED", "Hoàn tất", 5L)),
-                java.util.List.of(), java.math.BigDecimal.ZERO,
-                java.util.List.of(), 3, java.util.List.of(), java.util.List.of(sampleRow),
+                java.util.List.of(new com.educonnect.admin.dto.AdminDashboardDTO.EscrowMixItem(
+                        "released", "Đã giải ngân", new java.math.BigDecimal("100000"), new java.math.BigDecimal("100000"))),
+                new java.math.BigDecimal("100000"),
+                java.util.List.of(new com.educonnect.admin.dto.AdminDashboardDTO.IntegrityCheck(
+                        "1. Không âm", "Đạt", "success", "Mô tả", "0 bất thường")),
+                1,
+                java.util.List.of(new com.educonnect.admin.dto.AdminDashboardDTO.ServiceStatus(
+                        "Đối soát", "Khớp 100%", "success", true)),
+                java.util.List.of(sampleRow),
                 "[]", "{}", "[{\"key\":\"COMPLETED\",\"label\":\"Hoàn tất\",\"count\":5}]", "{}");
         when(statisticsService.adminDashboard(any(), any(), any(), any())).thenReturn(dashboardDto);
         mvc.perform(get("/admin/dashboard").with(user("admin").roles("ADMIN")))
@@ -134,6 +165,25 @@ class AuthFlowTest {
                 .andExpect(content().string(containsString("Giải ngân &amp; phí nền tảng theo ngày")))
                 .andExpect(content().string(containsString("Cơ cấu trạng thái đơn đăng ký")))
                 .andExpect(content().string(not(containsString("/js/preview/"))));
+
+        var adminAccount = new UserAccount(100L, "admin@example.test", learner.passwordHash(),
+                "Quản trị viên", "ACTIVE", true, 0L, Set.of("ADMIN"));
+        when(accounts.findById(100L)).thenReturn(Optional.of(adminAccount));
+        var sampleUser = new com.educonnect.admin.dto.AdminManageDTO.UserRow(
+                902L, "USR-902", "Lê Hoàng Đạt", "dat@example.test", Set.of("LEARNER"),
+                "ACTIVE", true, null, 0L, java.time.Instant.now());
+        when(adminManageService.users(any(), any(), any(), any(), anyInt()))
+                .thenReturn(new com.educonnect.admin.dto.AdminManageDTO.PageResult<>(java.util.List.of(sampleUser), 0, 10, 1L));
+        mvc.perform(get("/admin/manage").with(user(new com.educonnect.security.AccountPrincipal(adminAccount))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-status-form")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
+        mvc.perform(post("/admin/manage/users/902/status").with(csrf())
+                        .with(user(new com.educonnect.security.AccountPrincipal(adminAccount)))
+                        .param("status", "LOCKED").param("version", "0")
+                        .param("reason", "Tạm khóa tài khoản để kiểm tra vi phạm."))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/manage?tab=users&page=0"));
     }
 
     @Test void a01ExposesOnlyTheFourAgreedCurrentUserFieldsAndNullForGuest() throws Exception {
@@ -224,6 +274,143 @@ class AuthFlowTest {
                 learner.passwordHash(), learner.displayName(), "ACTIVE", true, 1L, learner.roles())));
         mvc.perform(get("/account/profile").session((MockHttpSession) next.getRequest().getSession(false)))
                 .andExpect(redirectedUrl("/auth/login?expired"));
+    }
+
+    @Test void reviewEndpointsEnforceRoleIsolationAndCsrf() throws Exception {
+        var tutor = new UserAccount(2L, "tutor@example.test", learner.passwordHash(),
+                "Trần Gia Sư", "ACTIVE", true, 0L, Set.of("TUTOR"));
+        var admin = new UserAccount(3L, "admin@example.test", learner.passwordHash(),
+                "Quản trị viên", "ACTIVE", true, 0L, Set.of("ADMIN"));
+        when(accounts.findById(2L)).thenReturn(Optional.of(tutor));
+        when(accounts.findById(3L)).thenReturn(Optional.of(admin));
+        when(reviewService.submit(any(), any())).thenReturn(new com.educonnect.review.dto.ReviewItemDTO(
+                1L, 10L, learner.displayName(), 5, "Gia sư giảng dạy rất tận tâm và rõ ràng.", "Toán 12",
+                java.time.Instant.now(), false));
+        when(reviewService.moderate(any(), eq(1L), any(), anyString()))
+                .thenReturn(com.educonnect.lesson.domain.ReviewStatus.HIDDEN);
+
+        var sampleDetail = new com.educonnect.contract.dto.ContractDetailDTO(
+                6017L, "CONTRACT-6017", "ORD-5017", "Lớp nhóm Vật lý 14",
+                "Nguyễn Văn A", "Trần Quốc Huy", "Lớp nhóm", new java.math.BigDecimal("290005"),
+                (short) 5, 1, new java.math.BigDecimal("1450025"), "Điều khoản 14", "Đã hoàn thành",
+                java.time.Instant.now(), java.time.Instant.now(), java.time.Instant.now(),
+                false, false, java.util.List.of(), false,
+                new com.educonnect.contract.dto.ContractDetailDTO.MoneyDTO(
+                        new java.math.BigDecimal("10"), new java.math.BigDecimal("145000"),
+                        new java.math.BigDecimal("1305025"), new java.math.BigDecimal("1305025"),
+                        java.math.BigDecimal.ZERO, new java.math.BigDecimal("1450025"),
+                        java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO, 5, 5),
+                java.util.List.of(new com.educonnect.contract.dto.ContractDetailDTO.ActivityDTO(
+                        java.time.Instant.now(), "Hợp đồng hoàn thành")));
+        when(contractService.detail(any(), eq(6017L))).thenReturn(sampleDetail);
+        when(reviewService.contractState(any(), eq(6017L))).thenReturn(
+                new com.educonnect.review.dto.ContractReviewStateDTO(6017L, true, true, true, null, null));
+        mvc.perform(get("/contract/student-detail?contract=6017")
+                        .with(user(new com.educonnect.security.AccountPrincipal(learner))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("CONTRACT-6017")))
+                .andExpect(content().string(containsString("Đánh giá sau khóa học")))
+                .andExpect(content().string(containsString("Gửi đánh giá")));
+
+        mvc.perform(post("/reviews/submit").with(csrf()).with(user(new com.educonnect.security.AccountPrincipal(learner)))
+                        .param("contractId", "10").param("rating", "5")
+                        .param("comment", "Gia sư giảng dạy rất tận tâm và rõ ràng."))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/contract/student-detail?contract=10#review-section"));
+
+        mvc.perform(post("/reviews/submit").with(csrf()).with(user(new com.educonnect.security.AccountPrincipal(tutor)))
+                        .param("contractId", "10").param("rating", "5")
+                        .param("comment", "Gia sư tự gửi đánh giá không hợp lệ."))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/admin/reviews/1/moderate").with(csrf()).with(user(new com.educonnect.security.AccountPrincipal(learner)))
+                        .param("action", "hide").param("reason", "Lý do không được phép thực hiện"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/admin/reviews/1/moderate").with(csrf()).with(user(new com.educonnect.security.AccountPrincipal(admin)))
+                        .param("action", "hide").param("reason", "Nội dung vi phạm tiêu chuẩn cộng đồng.")
+                        .param("returnTo", "/tutor/profile?id=2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/tutor/profile?id=2"));
+    }
+
+    @Test void reportEndpointsEnforceRoleIsolationCsrfAndRenderServerData() throws Exception {
+        var admin = new UserAccount(3L, "admin@example.test", learner.passwordHash(),
+                "Quản trị viên", "ACTIVE", true, 0L, Set.of("ADMIN"));
+        when(accounts.findById(3L)).thenReturn(Optional.of(admin));
+
+        mvc.perform(get("/reports")).andExpect(redirectedUrl("http://localhost/auth/login"));
+        mvc.perform(get("/admin/reports").with(user(new com.educonnect.security.AccountPrincipal(learner))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/reports").with(user(new com.educonnect.security.AccountPrincipal(admin))))
+                .andExpect(status().isForbidden());
+
+        var queueRow = new com.educonnect.report.dto.ReportQueueDTO.Row(
+                28001L, "REPORT-1", com.educonnect.admin.domain.ReportReason.CONTENT,
+                com.educonnect.admin.domain.ReportStatus.OPEN, "Học liệu không khớp mô tả ban đầu.",
+                1L, learner.displayName(), learner.email(), 2L, "Trần Gia Sư", "tutor@example.test",
+                6001L, "CONTRACT-6001", null, 1, java.time.Instant.now(), null);
+        when(reportService.adminQueue(any(), any(), any(), any(), anyInt()))
+                .thenReturn(new com.educonnect.report.dto.ReportQueueDTO(
+                        java.util.List.of(queueRow), 0, 10, 1L,
+                        java.util.Map.of(com.educonnect.admin.domain.ReportStatus.OPEN, 1L),
+                        1L, "all", "", ""));
+
+        mvc.perform(get("/admin/reports").with(user(new com.educonnect.security.AccountPrincipal(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("REPORT-1")))
+                .andExpect(content().string(not(containsString("/js/preview/"))));
+
+        var detailDto = new com.educonnect.report.dto.ReportDetailDTO(
+                28001L, "REPORT-1", com.educonnect.admin.domain.ReportReason.CONTENT,
+                com.educonnect.admin.domain.ReportStatus.OPEN, "Học liệu không khớp mô tả ban đầu.",
+                1L, learner.displayName(), learner.email(), "Học viên",
+                2L, "Trần Gia Sư", "tutor@example.test", "Gia sư",
+                null, java.util.List.of(), null, null, null, null, null, null, 0L, java.time.Instant.now());
+        when(reportService.adminDetail(any(), eq("28001"))).thenReturn(detailDto);
+        when(reportService.decide(any(), eq(28001L), any())).thenReturn(com.educonnect.admin.domain.ReportStatus.RESOLVED);
+
+        mvc.perform(get("/admin/report-detail?id=28001").with(user(new com.educonnect.security.AccountPrincipal(admin))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("REPORT-1")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(not(containsString("/js/preview/"))));
+
+        mvc.perform(post("/admin/report-detail?id=28001")
+                        .with(user(new com.educonnect.security.AccountPrincipal(admin)))
+                        .param("action", "resolve").param("version", "0")
+                        .param("resolution", "Thiếu CSRF token nên phải bị chặn."))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/admin/report-detail?id=28001").with(csrf())
+                        .with(user(new com.educonnect.security.AccountPrincipal(admin)))
+                        .param("action", "resolve").param("version", "0")
+                        .param("resolution", "Đã kiểm tra minh chứng và xác nhận kết luận."))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/report-detail?id=28001"));
+
+        when(reportService.myReports(any(), anyInt()))
+                .thenReturn(new com.educonnect.report.dto.MyReportsDTO(java.util.List.of(), 0, 10, 0L, java.util.List.of()));
+        mvc.perform(get("/reports").with(user(new com.educonnect.security.AccountPrincipal(learner))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Báo cáo đã gửi")));
+
+        when(reportService.submit(any(), any(), any()))
+                .thenReturn(new com.educonnect.report.service.ReportService.CreatedReport(28099L, "RPT-NEW-01"));
+        var pdf = new org.springframework.mock.web.MockMultipartFile(
+                "files", "evidence.pdf", "application/pdf", "%PDF-1.4\n%%EOF".getBytes());
+        mvc.perform(multipart("/reports/submit").file(pdf)
+                        .with(user(new com.educonnect.security.AccountPrincipal(learner)))
+                        .param("targetUserId", "2").param("reasonCode", "CONDUCT")
+                        .param("description", "Thử gửi báo cáo thiếu CSRF nên phải bị chặn."))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(multipart("/reports/submit").file(pdf).with(csrf())
+                        .with(user(new com.educonnect.security.AccountPrincipal(learner)))
+                        .param("targetUserId", "2").param("reasonCode", "CONDUCT")
+                        .param("description", "Gia sư đến muộn nhiều buổi và không báo trước."))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reports/detail?id=28099"));
     }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder registration() {

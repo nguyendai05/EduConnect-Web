@@ -39,14 +39,19 @@ public class AdminManageService {
     private final UserAccountJpaRepository users;
     private final AuditLogJpaRepository audits;
     private final Validator validator;
+    private final AccountStatusMailSender statusMailSender;
+
+    public record StatusChangeResult(boolean changed, AccountStatus target, String email, AccountStatusMailSender.Outcome mailOutcome) {}
 
     public AdminManageService(AccountGuard guard, JdbcTemplate jdbc, UserAccountJpaRepository users,
-                              AuditLogJpaRepository audits, Validator validator) {
+                              AuditLogJpaRepository audits, Validator validator,
+                              AccountStatusMailSender statusMailSender) {
         this.guard = guard;
         this.jdbc = jdbc;
         this.users = users;
         this.audits = audits;
         this.validator = validator;
+        this.statusMailSender = statusMailSender;
     }
 
     /** Điều kiện WHERE dùng chung cho đếm và lấy dữ liệu. */
@@ -172,11 +177,20 @@ public class AdminManageService {
         return page("SELECT COUNT(*)" + from + f.sql, f.args, """
                 SELECT o.id, o.public_code, l.display_name, o.total_amount, o.status, o.created_at,
                        (SELECT GROUP_CONCAT(i.title_snapshot ORDER BY i.line_number SEPARATOR ' · ') FROM order_items i WHERE i.order_id = o.id) AS titles,
-                       (SELECT p.status FROM payments p WHERE p.order_id = o.id) AS payment_status
+                       (SELECT p.status FROM payments p WHERE p.order_id = o.id) AS payment_status,
+                       (SELECT c.id FROM contracts c JOIN order_items i ON i.id = c.order_item_id
+                         WHERE i.order_id = o.id AND c.status IN ('ACTIVE', 'CANCELLATION_PENDING') ORDER BY c.id ASC LIMIT 1) AS refundable_contract_id,
+                       COALESCE((SELECT SUM(CASE WHEN le.entry_side = 'CREDIT' THEN le.amount ELSE -le.amount END)
+                          FROM order_items i
+                          JOIN contracts c ON c.order_item_id = i.id
+                          JOIN escrow_accounts ea ON ea.contract_id = c.id
+                          JOIN ledger_entries le ON le.ledger_account_id = ea.ledger_account_id
+                         WHERE i.order_id = o.id AND c.status IN ('ACTIVE', 'CANCELLATION_PENDING')), 0) AS escrow_held
                 """ + from + f.sql + " ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?",
                 (rs, n) -> new OrderRow(rs.getLong("id"), rs.getString("public_code"), rs.getString("display_name"),
                         rs.getBigDecimal("total_amount"), rs.getString("status"), rs.getString("titles"),
-                        rs.getString("payment_status"), instant(rs, "created_at")), page);
+                        rs.getString("payment_status"), instant(rs, "created_at"),
+                        (Long) rs.getObject("refundable_contract_id"), rs.getBigDecimal("escrow_held")), page);
     }
 
     private <T> PageResult<T> page(String countSql, List<Object> args, String dataSql,
@@ -194,7 +208,7 @@ public class AdminManageService {
      * đang đăng nhập của tài khoản bị thu hồi. Không đổi vai trò, mật khẩu hay ví; không tự khóa mình; không đụng tài khoản quản trị.
      */
     @Transactional
-    public void changeStatus(AccountPrincipal principal, Long userId, AccountStatusForm form) {
+    public StatusChangeResult changeStatus(AccountPrincipal principal, Long userId, AccountStatusForm form) {
         UserAccount admin = guard.require(principal, "ADMIN");
         var violations = validator.validate(form);
         if (!violations.isEmpty()) throw ServiceProblem.invalid(violations.iterator().next().getMessage());
@@ -204,15 +218,48 @@ public class AdminManageService {
         if (isAdmin) throw ServiceProblem.forbidden("Không thể đổi trạng thái của tài khoản quản trị tại trang này.");
         AccountStatus target = AccountStatus.valueOf(form.getStatus());
         String reason = form.getReason().strip();
-        if (account.getStatus() == target) return; // gửi lặp: đã ở trạng thái này
+        if (account.getStatus() == target) {
+            return new StatusChangeResult(false, target, account.getEmail(), AccountStatusMailSender.Outcome.SKIPPED_UNCONFIGURED);
+        }
         if (!account.getVersion().equals(form.getVersion())) {
             throw ServiceProblem.conflict("Tài khoản vừa được thay đổi. Hãy tải lại trang để xem trạng thái mới nhất.");
         }
         AccountStatus before = account.getStatus();
+        Instant now = Instant.now();
         account.setStatus(target);
         account.setAuthenticationVersion(account.getAuthenticationVersion() + 1);
-        account.setUpdatedAt(Instant.now());
+        account.setUpdatedAt(now);
         users.saveAndFlush(account);
+
+        String supportEmail = statusMailSender != null ? statusMailSender.getSupportEmail() : "support@educonnect.vn";
+        String noticeTitle = switch (target) {
+            case ACTIVE -> "Tài khoản của bạn đã được mở khóa";
+            case LOCKED -> "Tài khoản của bạn đã tạm khóa";
+            case DISABLED -> "Tài khoản của bạn đã bị vô hiệu hóa";
+        };
+        String noticeBody = switch (target) {
+            case ACTIVE -> "Quản trị viên đã mở khóa tài khoản của bạn. Ghi chú: " + reason;
+            case LOCKED -> "Tài khoản tạm khóa. Lý do: " + reason + ". Nếu có thắc mắc, vui lòng liên hệ hỗ trợ: " + supportEmail;
+            case DISABLED -> "Tài khoản đã bị vô hiệu hóa. Lý do: " + reason + ". Nếu có thắc mắc, vui lòng liên hệ hỗ trợ: " + supportEmail;
+        };
+        jdbc.update("""
+                INSERT IGNORE INTO notifications (recipient_user_id, event_key, notification_type, title, body, created_at)
+                VALUES (?, ?, 'ACCOUNT_STATUS', ?, ?, ?)
+                """, userId, "account-status:" + userId + ":" + account.getVersion(),
+                noticeTitle, noticeBody.length() <= 1000 ? noticeBody : noticeBody.substring(0, 999) + "…",
+                java.sql.Timestamp.from(now));
+
+        AccountStatusMailSender.Outcome mailOutcome = statusMailSender == null
+                ? AccountStatusMailSender.Outcome.SKIPPED_UNCONFIGURED
+                : statusMailSender.sendStatusChangeNotice(
+                        account.getId(),
+                        account.getPublicCode(),
+                        account.getDisplayName(),
+                        account.getEmail(),
+                        target,
+                        reason,
+                        now,
+                        account.getVersion());
 
         AuditLog log = AuditLog.create();
         log.setActorUserId(admin.id());
@@ -222,8 +269,11 @@ public class AdminManageService {
         metadata.put("from", before.name());
         metadata.put("to", target.name());
         metadata.put("reason", reason);
+        metadata.put("emailNotice", mailOutcome.name());
         log.setMetadata(metadata);
-        log.setCreatedAt(Instant.now());
+        log.setCreatedAt(now);
         audits.saveAndFlush(log);
+
+        return new StatusChangeResult(true, target, account.getEmail(), mailOutcome);
     }
 }
