@@ -31,7 +31,11 @@
                     <input type="hidden" name="contract" th:value="${c.id}"><input type="hidden" name="session" th:value="${confirm[0].id}">
                     <button class="contract-button" type="submit">Xác nhận đã học</button>
                 </form>
-                <a class="contract-button" th:if="${confirm.empty and !attend.empty}" th:href="@{/tutor/manage(tab=attendance)}">Mở tab Điểm danh</a>
+                <form method="post" th:action="@{/contract/session/attend}" th:if="${confirm.empty and !attend.empty}">
+                    <input type="hidden" name="contract" th:value="${c.id}"><input type="hidden" name="session" th:value="${attend[0].id}">
+                    <button class="contract-button" type="submit" th:text="${'Điểm danh buổi ' + attend[0].number}"></button>
+                </form>
+                <a class="contract-button contract-button--secondary" th:if="${confirm.empty and !attend.empty}" th:href="@{/tutor/manage(tab=attendance)}">Mở tab Điểm danh</a>
                 <a class="contract-button" th:if="${confirm.empty and attend.empty}" th:href="@{/payment/checkout(contract=${c.id})}">Thanh toán ngay</a>
             </div>
         </div>
@@ -71,6 +75,10 @@
                                         <input type="hidden" name="contract" th:value="${c.id}"><input type="hidden" name="session" th:value="${s.id}">
                                         <button class="contract-button contract-button--small" type="submit">Xác nhận đã học</button>
                                     </form>
+                                    <form method="post" th:action="@{/contract/session/attend}" th:if="${s.canAttend}">
+                                        <input type="hidden" name="contract" th:value="${c.id}"><input type="hidden" name="session" th:value="${s.id}">
+                                        <button class="contract-button contract-button--small" type="submit">Điểm danh buổi dạy</button>
+                                    </form>
                                 </td>
                             </tr>
                         </tbody>
@@ -88,6 +96,10 @@
                 </ol>
             </section>
 
+            <th:block th:replace="~{fragments/review-section :: contractPanel(${c})}"></th:block>
+
+            <th:block th:replace="~{fragments/report-section :: contractPanel(${c})}"></th:block>
+
             <section class="contract-panel" aria-labelledby="terms-title">
                 <h2 id="terms-title">Quản lý hợp đồng &amp; điều khoản</h2>
                 <h3 class="contract-subtitle">Điều khoản đã đồng ý</h3>
@@ -95,13 +107,30 @@
                 <p class="contract-muted">Hợp đồng đầy đủ (các bên, học phí, ký quỹ, quy tắc và xác nhận điện tử) xem tại <a th:href="@{/contract/document(contract=${c.id})}">Nội dung hợp đồng</a>.</p>
                 <div th:if="${c.canCancel}">
                     <h3 class="contract-subtitle">Hủy hợp đồng</h3>
-                    <p class="contract-muted">Hợp đồng chưa thanh toán nên được hủy ngay. Nếu đã thanh toán, hãy liên hệ quản trị để được hỗ trợ.</p>
+                    <p class="contract-muted">Hợp đồng chưa thanh toán nên được hủy ngay và nhả chỗ đã giữ.</p>
                     <form method="post" th:action="@{/contract/cancel}">
                         <input type="hidden" name="contract" th:value="${c.id}">
                         <label for="cancel-reason">Lý do hủy</label>
                         <textarea id="cancel-reason" name="reason" rows="3" minlength="5" maxlength="400" required></textarea>
                         <button class="contract-button contract-button--secondary" type="submit">Hủy hợp đồng</button>
                     </form>
+                </div>
+                <div th:if="${c.canRequestCancel()}">
+                    <h3 class="contract-subtitle">Yêu cầu hủy &amp; hoàn tiền phần chưa học</h3>
+                    <p class="contract-muted" th:text="${'Khoản ký quỹ chưa giải ngân hiện tại là ' + #numbers.formatDecimal(c.money.heldGross, 0, 'POINT', 0, 'COMMA') + ' ₫. Sau khi gửi yêu cầu, quản trị viên sẽ đối soát và hoàn tiền vào ví EduConnect theo chính sách (các buổi đã giải ngân không thu hồi).'}"></p>
+                    <form method="post" th:action="@{/contract/request-cancel}">
+                        <input type="hidden" name="contract" th:value="${c.id}">
+                        <label for="request-cancel-reason">Lý do yêu cầu hủy &amp; hoàn tiền (5–400 ký tự)</label>
+                        <textarea id="request-cancel-reason" name="reason" rows="3" minlength="5" maxlength="400" required placeholder="Mô tả rõ lý do bạn muốn dừng hợp đồng và hoàn phần buổi chưa học…"></textarea>
+                        <button class="contract-button contract-button--secondary" type="submit">Gửi yêu cầu hủy &amp; hoàn tiền</button>
+                    </form>
+                </div>
+                <div class="alert alert--warning alert--contextual" th:if="${c.isCancellationPending()}">
+                    <span class="alert__icon" aria-hidden="true"></span>
+                    <div class="alert__content">
+                        <h3 class="alert__title">Đang chờ quản trị xét duyệt hủy &amp; hoàn tiền</h3>
+                        <p class="alert__message">Yêu cầu hủy hợp đồng đã được ghi nhận. Quản trị viên sẽ kiểm tra tiến độ buổi học và hoàn phần tiền ký quỹ chưa giải ngân về ví của bạn.</p>
+                    </div>
                 </div>
             </section>
         </div>

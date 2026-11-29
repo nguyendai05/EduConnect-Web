@@ -206,19 +206,48 @@ public class ContractPageController {
         return "redirect:/contract/student-detail?contract=" + contractId;
     }
 
-    /** Quản trị hoàn tiền phần chưa giải ngân cho học viên (nút trên trang quản trị do Đại gắn). */
+    /** Học viên gửi yêu cầu hủy & hoàn tiền phần chưa giải ngân cho hợp đồng đang thực hiện. */
+    @PostMapping("/contract/request-cancel")
+    public String requestCancel(@RequestParam("contract") Long contractId, @RequestParam(defaultValue = "") String reason,
+                                @AuthenticationPrincipal AccountPrincipal user, RedirectAttributes redirect) {
+        ContractLifecycleService service = lifecycle.getIfAvailable();
+        if (service == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        try {
+            service.requestCancellation(user, contractId, reason);
+            redirect.addFlashAttribute("message", "Đã gửi yêu cầu hủy và hoàn tiền cho quản trị viên xét duyệt");
+        } catch (IllegalArgumentException error) {
+            redirect.addFlashAttribute("error", error.getMessage());
+        }
+        return "redirect:/contract/student-detail?contract=" + contractId;
+    }
+
+    /** Quản trị hoàn tiền phần chưa giải ngân cho học viên (từ quản lý đơn, chi tiết báo cáo hoặc tổng quan). */
     @PostMapping("/contract/refund")
-    public String refund(@RequestParam("contract") Long contractId, @RequestParam(defaultValue = "") String reason,
+    public String refund(@RequestParam("contract") Long contractId,
+                         @RequestParam(defaultValue = "") String reason,
+                         @RequestParam(required = false) String returnTo,
                          @AuthenticationPrincipal AccountPrincipal admin, RedirectAttributes redirect) {
         ContractLifecycleService service = lifecycle.getIfAvailable();
         if (service == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         try {
             service.refund(admin, contractId, reason);
             redirect.addFlashAttribute("message", "Đã hoàn tiền cho học viên và hủy hợp đồng");
-        } catch (IllegalArgumentException error) {
+            redirect.addFlashAttribute("notice", "Đã hoàn phần tiền ký quỹ chưa giải ngân về ví học viên và đóng hợp đồng.");
+        } catch (IllegalArgumentException | IllegalStateException error) {
             redirect.addFlashAttribute("error", error.getMessage());
+            redirect.addFlashAttribute("alertError", error.getMessage());
         }
-        return "redirect:/admin/dashboard";
+        return "redirect:" + safeAdminReturnTo(returnTo);
+    }
+
+    private static String safeAdminReturnTo(String returnTo) {
+        if (returnTo == null || returnTo.isBlank()) return "/admin/manage?tab=orders";
+        String path = returnTo.strip();
+        if (path.startsWith("//") || path.contains("://") || path.contains("\\")) return "/admin/manage?tab=orders";
+        if (path.startsWith("/admin/manage") || path.startsWith("/admin/report-detail") || path.startsWith("/admin/dashboard")) {
+            return path;
+        }
+        return "/admin/manage?tab=orders";
     }
 
     /** Nội dung hợp đồng dạy – học đã ký (mẫu v4.1) với các giá trị hai bên đã xác nhận; chỉ hai bên được xem. */

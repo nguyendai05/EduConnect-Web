@@ -38,6 +38,17 @@ public record ContractDetailDTO(
         List<ActivityDTO> activities // Các mốc hoạt động gần đây của hợp đồng.
 ) {
 
+    /** Học viên được gửi yêu cầu hủy & hoàn tiền khi hợp đồng đang thực hiện và còn phần tiền ký quỹ chưa giải ngân. */
+    public boolean canRequestCancel() {
+        return !viewerIsTutor && "Đang thực hiện".equals(statusLabel)
+                && money != null && money.heldGross() != null && money.heldGross().signum() > 0;
+    }
+
+    /** Hợp đồng đã gửi yêu cầu hủy, đang chờ quản trị viên xét duyệt hoàn tiền. */
+    public boolean isCancellationPending() {
+        return "Đang yêu cầu hủy".equals(statusLabel);
+    }
+
     /** Một mốc trong hoạt động gần đây của hợp đồng. */
     public record ActivityDTO(
             Instant at, // Thời điểm diễn ra hoạt động.
