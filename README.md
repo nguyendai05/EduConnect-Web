@@ -1,6 +1,6 @@
 # EduConnect Web
 
-Ứng dụng Spring MVC + Thymeleaf cho 40 trang EduConnect. DAI-01: đăng ký/OTP, đăng nhập/đăng xuất, quên/đặt lại mật khẩu và phiên/quyền nối MySQL. Các nghiệp vụ khác vẫn đang dùng giao diện/dữ liệu preview.
+Ứng dụng thương mại điện tử dịch vụ giáo dục hai chiều (Spring Boot 3.5.16 + Thymeleaf + MySQL 8.0 + Flyway `V1–V11`) kết nối Học viên/Phụ huynh và Gia sư với hợp đồng điện tử, ví ký quỹ bút toán kép, cổng thanh toán PayOS QR/Webhook và dịch vụ AI `vinai/phobert-base` (`BS01`) hỗ trợ duyệt nội dung hai chiều trên VPS. (Riêng hai màn hình `admin/payout-requests` và `admin/payout-request-detail` giữ chế độ giao diện preview định hướng mở rộng).
 
 ## Chạy ngay sau khi clone
 
@@ -54,9 +54,9 @@ Không chạy profile DB vào schema đang có dữ liệu để thử giao di�
 - Đăng nhập bằng email/mật khẩu từ DB. Học viên tới `/home`, gia sư tới `/tutor/manage`, admin tới `/admin/dashboard`. Menu dùng người đăng nhập thật; đăng xuất bằng POST `/auth/logout` có CSRF.
 - Phiên dùng cookie HttpOnly, SameSite=Lax, timeout 30 phút. Đổi trạng thái tài khoản/vai trò/`authentication_version` làm phiên cũ mất hiệu lực ở request tiếp theo.
 - Email chưa xác minh không được đăng nhập. Đăng ký lại cùng email đang chờ sẽ phát mã mới (theo giới hạn gửi), thay thông tin tạm và vô hiệu hóa lượt cũ. Email đã xác minh được hướng về đăng nhập. Quên mật khẩu gửi liên kết dùng một lần qua SMTP; reset lưu hash mật khẩu mới và thu hồi phiên cũ. Ghi nhớ đăng nhập dài hạn chưa triển khai.
-- Nếu đã nạp seed development: dùng `learner01@example.test`, `tutor01@example.test` hoặc `admin@example.test`, mật khẩu demo công khai `EduconnectDemo!2026`.
+- Nếu đã nạp dữ liệu development: dùng `admin@educonnect.test`, `tutor01@educonnect.test`, `learner01@educonnect.test` (hoặc `@example.test` từ bộ seed gốc), mật khẩu demo `EduconnectDemo!2026`.
 
-Resend SMTP mặc định `smtp.resend.com:465`, SSL, username `resend`. Điền `EDUCONNECT_MAIL_PASSWORD` bằng Resend API key và `EDUCONNECT_MAIL_FROM` bằng địa chỉ thuộc domain đã xác minh trong `.env.local`; không commit API key. Thiếu cấu hình hoặc gửi mail lỗi thì không báo đăng ký thành công.
+Resend SMTP mặc định `smtp.resend.com:465`, SSL, username `resend`. Điền `EDUCONNECT_MAIL_PASSWORD` bằng Resend API key, `EDUCONNECT_MAIL_FROM` bằng địa chỉ thuộc domain đã xác minh và tùy chọn `EDUCONNECT_SUPPORT_EMAIL` (mặc định `support@educonnect.vn` cho email thông báo tự động khi khóa/vô hiệu hóa tài khoản) trong `.env.local`; không commit API key. Thiếu cấu hình hoặc gửi mail lỗi ở bước đăng ký/quên mật khẩu thì không báo thành công giả.
 
 [Bàn giao DAI-01/A01, cấu hình reset, kiểm quyền và kiểm thử MySQL](docs/architecture/authentication.md).
 

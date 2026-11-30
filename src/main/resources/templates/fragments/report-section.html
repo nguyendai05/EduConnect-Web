@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- DAI-05 (A09): khối báo cáo vi phạm gắn trong chi tiết hợp đồng -->
+<th:block th:fragment="contractPanel(c)"
+          th:with="rp=${contractReport != null ? contractReport : T(com.educonnect.report.dto.ContractReportPanelDTO).empty()}">
+    <section class="contract-panel report-section" id="report-section" aria-labelledby="report-panel-title"
+             th:if="${rp.visible}">
+        <div class="report-section__head">
+            <div>
+                <h2 id="report-panel-title">Báo cáo vi phạm &amp; hỗ trợ tranh chấp</h2>
+                <p class="report-section__meta" th:text="${'Gửi phản ánh tới quản trị viên nếu phát sinh vi phạm với ' + rp.counterpartyRoleLabel + ' ' + rp.counterpartyName + '.'}"></p>
+            </div>
+            <a class="contract-button contract-button--secondary" th:href="@{/reports}">Báo cáo của tôi</a>
+        </div>
+
+        <p class="alert alert--success" role="status" th:if="${reportSuccess != null}" th:text="${reportSuccess}"></p>
+        <p class="alert alert--error" role="alert" th:if="${reportError != null}" th:text="${reportError}"></p>
+
+        <ul class="report-section__list" th:unless="${rp.existingReports.isEmpty()}">
+            <li class="report-section__item" th:each="item : ${rp.existingReports}">
+                <div class="report-section__item-top">
+                    <div>
+                        <span class="report-section__code" th:text="${item.publicCode}">RPT</span>
+                        <span class="badge" th:classappend="${item.statusBadge()}" th:text="${item.statusLabel()}">Trạng thái</span>
+                        <span class="badge badge--neutral" th:text="${item.reasonLabel()}">Lý do</span>
+                    </div>
+                    <a class="contract-button contract-button--secondary" th:href="@{/reports/detail(id=${item.id})}">Xem chi tiết</a>
+                </div>
+                <p class="report-section__desc" th:text="${item.descriptionPreview()}"></p>
+                <p class="report-section__resolution" th:if="${item.isTerminal() and item.resolution != null}" th:text="${'Kết luận: ' + item.resolution}"></p>
+            </li>
+        </ul>
+
+        <details class="report-panel__details" th:if="${rp.canReport}" th:attr="open=${reportError != null ? 'open' : null}">
+            <summary>Gửi báo cáo mới về hợp đồng này</summary>
+            <form class="report-form" method="post" enctype="multipart/form-data"
+                  th:action="@{/reports/submit(_csrf=${_csrf?.token})}"
+                  data-report-create-form>
+                <input type="hidden" name="relatedContractId" th:value="${c.id}">
+                <input type="hidden" name="targetUserId" th:value="${rp.counterpartyId}">
+                <input type="hidden" name="returnTo" th:value="${reportForm != null ? reportForm.returnTo : ''}">
+
+                <div class="report-form__field">
+                    <label for="contract-report-reason">Nhóm lý do</label>
+                    <select class="select-control select-control--native" id="contract-report-reason" name="reasonCode" required
+                            th:with="selectedReason=${reportForm != null ? reportForm.reasonCode : ''}">
+                        <option value="">-- Chọn lý do báo cáo --</option>
+                        <option value="NO_SHOW" th:selected="${selectedReason == 'NO_SHOW'}">Vắng buổi học không báo</option>
+                        <option value="CONTENT" th:selected="${selectedReason == 'CONTENT'}">Nội dung giảng dạy không đúng cam kết</option>
+                        <option value="CONDUCT" th:selected="${selectedReason == 'CONDUCT'}">Thái độ &amp; ứng xử</option>
+                        <option value="PAYMENT" th:selected="${selectedReason == 'PAYMENT'}">Thanh toán &amp; học phí</option>
+                        <option value="OTHER" th:selected="${selectedReason == 'OTHER'}">Vấn đề khác</option>
+                    </select>
+                </div>
+
+                <div class="report-form__field">
+                    <label for="contract-report-desc">Mô tả sự việc</label>
+                    <textarea class="textarea-control" id="contract-report-desc" name="description" rows="4"
+                              minlength="10" maxlength="2000" required data-report-description
+                              placeholder="Mô tả rõ buổi học/sự việc phát sinh (10–2.000 ký tự)…"
+                              th:text="${reportForm != null ? reportForm.description : ''}"></textarea>
+                    <p class="report-section__meta" data-report-desc-count>0/2000</p>
+                </div>
+
+                <div class="report-form__field">
+                    <label for="contract-report-files">Minh chứng riêng tư (tùy chọn)</label>
+                    <input id="contract-report-files" type="file" name="files" multiple
+                           accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+                    <p class="report-section__meta">Tối đa 5 tệp PDF/PNG/JPG, mỗi tệp tối đa 5 MB.</p>
+                    <p class="report-section__meta" data-report-files-note></p>
+                </div>
+
+                <div class="report-form__actions">
+                    <button class="contract-button" type="submit">Gửi báo cáo tới quản trị viên</button>
+                </div>
+            </form>
+        </details>
+    </section>
+</th:block>
+
+<!-- DAI-05: nút báo cáo vi phạm trên hồ sơ gia sư công khai -->
+<th:block th:fragment="tutorAction(tutor)">
+    <section class="pl-card card report-tutor-card" th:if="${canReportTutor and tutor != null}" aria-labelledby="tutor-report-title">
+        <h3 id="tutor-report-title">Phản ánh hồ sơ gia sư</h3>
+        <p class="pl-hint">Phát hiện thông tin sai sự thật hoặc nội dung không phù hợp?</p>
+        <a class="button button--outline"
+           th:href="@{/reports(targetUserId=${tutor.id},returnTo=${'/tutor/profile?id=' + tutor.id})}">Báo cáo vi phạm</a>
+    </section>
+</th:block>
+
+</body>
+</html>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/admin :: page(~{::title}, &#x27;/admin/dashboard&#x27;, ~{::styles}, ~{::content}, ~{::scripts}, ~{::headScripts}, true)}">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/admin :: page(~{::title}, '/admin/dashboard', ~{::styles}, ~{::content}, ~{::scripts}, ~{::headScripts}, false)}">
 <head>
 <title>Tổng quan quản trị | Edu Connect</title>
 <th:block th:fragment="styles">
@@ -18,15 +18,10 @@
 <link rel="stylesheet" href="/css/pages/admin/dashboard.css" th:href="@{/css/pages/admin/dashboard.css}">
 </th:block>
 <th:block th:fragment="headScripts">
-
 </th:block>
 <th:block th:fragment="scripts">
 <script src="/js/core/route.js" defer th:src="@{/js/core/route.js}"></script>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('fixtures')}"></th:block>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('store')}"></th:block>
 <script src="/js/core/charts.js" defer th:src="@{/js/core/charts.js}"></script>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('tutor-review-data')}"></th:block>
-<th:block th:replace="~{fragments/preview-scripts :: scripts('payout-data')}"></th:block>
 <script src="/js/core/admin-sidebar.js" defer th:src="@{/js/core/admin-sidebar.js}"></script>
 <script src="/js/core/admin-header.js" defer th:src="@{/js/core/admin-header.js}"></script>
 <script src="/js/pages/admin/dashboard.js" defer th:src="@{/js/pages/admin/dashboard.js}"></script>
@@ -34,46 +29,66 @@
 </head>
 <body class="dashboard-page" th:fragment="content">
     <a class="dashboard__skip-link" href="#dashboard-main">Đến nội dung chính</a>
-    <div class="admin-shell" data-component="admin-shell" data-dashboard>
-        <!-- Component: AdminSidebar | Nguồn: components/layout/admin-sidebar.html; CSS: css/components/layout/admin-sidebar.css -->
+    <div class="admin-shell" data-component="admin-shell" data-dashboard
+         th:attr="data-daily-events=${dashboard.dailyEventsJson},data-initial-series=${dashboard.seriesJson},data-order-statuses=${dashboard.orderStatusesJson},data-sidebar-counts=${dashboard.sidebarCountsJson}">
         <th:block th:replace="~{fragments/sidebar-admin :: sidebar(${active}, 'v1')}"></th:block>
-
-        <!-- Component: AdminHeader | Nguồn: components/layout/admin-header.html; JS: js/core/admin-header.js -->
         <th:block th:replace="~{fragments/header-admin :: header(${active}, 'v2')}"></th:block>
 
         <main class="admin-shell__workspace" id="dashboard-main" tabindex="-1">
             <div class="admin-shell__content dashboard">
                 <header class="admin-shell__page-header dashboard__header">
                     <div>
-
                         <h1 class="sr-only">Tổng quan quản trị</h1>
-
                     </div>
                     <div class="dashboard__refresh">
-                        <button class="button button--secondary" type="button" data-dashboard-refresh><svg class="dashboard__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17"/></svg>Làm mới dữ liệu</button>
-                        <p class="dashboard__updated" aria-live="polite" data-dashboard-updated>Đang tải số liệu tổng quan…</p>
+                        <a class="button button--secondary" href="/admin/dashboard" th:href="@{/admin/dashboard}" data-dashboard-refresh>
+                            <svg class="dashboard__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17"/></svg>Làm mới dữ liệu
+                        </a>
+                        <p class="dashboard__updated" aria-live="polite" data-dashboard-updated th:text="${'Cập nhật lúc ' + dashboard.asOfLabel}">Đang tải số liệu tổng quan…</p>
                     </div>
                 </header>
 
-                <!-- Component: Loading | Nguồn: components/feedback/loading.html -->
-                <div class="loading dashboard__loading" role="status" data-dashboard-loading><span class="loading__spinner" aria-hidden="true"></span><p class="loading__text">Đang tải số liệu tổng quan vận hành…</p></div>
+                <div class="card" role="alert" th:if="${errorMessage != null}">
+                    <div class="card__body">
+                        <p th:text="${errorMessage}"></p>
+                    </div>
+                </div>
 
-                <div class="dashboard__content" data-dashboard-content aria-busy="true" hidden>
+                <div class="dashboard__content" data-dashboard-content aria-busy="false">
                     <section class="dashboard__section" aria-labelledby="queue-title">
                         <div class="dashboard__section-head">
                             <div>
                                 <h2 class="dashboard__section-title" id="queue-title">Hàng đợi cần xử lý</h2>
-
                             </div>
-                            <span class="badge badge--warning" data-dashboard-priority-total>Đang tải…</span>
+                            <span class="badge badge--warning" data-dashboard-priority-total th:text="${dashboard.urgentQueueCount + ' mục cần chú ý'}">0 mục cần chú ý</span>
                         </div>
                         <div class="card dashboard__queue">
-                            <ul class="dashboard__queue-list" data-dashboard-queue></ul>
+                            <ul class="dashboard__queue-list" data-dashboard-queue>
+                                <li class="dashboard__queue-item" th:each="q : ${dashboard.queues}">
+                                    <span class="dashboard__queue-icon" aria-hidden="true">
+                                        <img src="/assets/icons/clock.svg" alt="" th:src="@{'/assets/icons/' + ${q.icon}}">
+                                    </span>
+                                    <div class="dashboard__queue-main">
+                                        <div class="dashboard__queue-heading">
+                                            <h3 class="dashboard__queue-title" th:text="${q.title}"></h3>
+                                            <span class="badge" th:classappend="${q.badgeClass()}" th:text="${q.badgeLabel}"></span>
+                                        </div>
+                                        <p class="dashboard__queue-meta" th:text="${q.meta}"></p>
+                                        <p class="dashboard__queue-reason" th:text="${q.reason}"></p>
+                                    </div>
+                                    <div class="dashboard__queue-side">
+                                        <p class="dashboard__queue-count" th:text="${q.formattedCount()}"></p>
+                                        <a class="button button--outline button--small" th:href="@{${q.href}}">
+                                            <span th:text="${q.linkLabel}">Xem hàng đợi</span>
+                                        </a>
+                                    </div>
+                                </li>
+                            </ul>
                             <div class="card__footer dashboard__queue-footer">
-                                <p class="dashboard__foot-note" data-dashboard-queue-updated>Đang kiểm tra hàng đợi…</p>
+                                <p class="dashboard__foot-note" data-dashboard-queue-updated th:text="${'Kiểm tra hàng đợi lúc ' + dashboard.asOfTimeLabel}">Kiểm tra hàng đợi</p>
                                 <div class="dashboard__queue-actions">
-                                    <a class="dashboard__link" href="/admin/reports?status=open" th:href="@{/admin/reports?status=open}">Xem tất cả báo cáo đang mở<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
-                                    <a class="dashboard__link" href="/admin/audit-logs?module=tutor" th:href="@{/admin/audit-logs?module=tutor}">Xem nhật ký kiểm duyệt<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
+                                    <a class="dashboard__link" href="/admin/reports?status=open" th:href="@{/admin/reports(status='open')}">Xem tất cả báo cáo đang mở<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
+                                    <a class="dashboard__link" href="/admin/audit-logs?group=tutor" th:href="@{/admin/audit-logs(group='tutor')}">Xem nhật ký kiểm duyệt<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
                                 </div>
                             </div>
                         </div>
@@ -83,23 +98,69 @@
                         <div class="dashboard__section-head">
                             <div>
                                 <h2 class="dashboard__section-title" id="ops-title">Chỉ số vận hành</h2>
-                                <p class="dashboard__section-note">30 ngày gần nhất.</p>
+                                <p class="dashboard__section-note">Số liệu thực tế trên hệ thống.</p>
                             </div>
                             <a class="dashboard__link" href="/admin/audit-logs" th:href="@{/admin/audit-logs}">Xem nhật ký hệ thống<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
                         </div>
-                        <!-- Component: StatCard, Badge, Button | Nguồn: components/data-display/stat-card.html; components/feedback/badge.html; components/action/button.html -->
-                        <div class="dashboard__metrics" data-dashboard-metrics></div>
+                        <div class="dashboard__metrics" data-dashboard-metrics>
+                            <article class="stat-card stat-card--compact dashboard__metric"
+                                     th:each="m : ${dashboard.operations}"
+                                     th:classappend="${m.cardToneClass()}">
+                                <div class="stat-card__header">
+                                    <h3 class="stat-card__label dashboard__metric-label" th:text="${m.label}"></h3>
+                                    <span class="stat-card__icon stat-card__icon--small" aria-hidden="true">
+                                        <img src="/assets/icons/dashboard.svg" alt="" th:src="@{'/assets/icons/' + ${m.icon}}">
+                                    </span>
+                                </div>
+                                <p class="dashboard__metric-value">
+                                    <strong class="stat-card__value" th:classappend="${m.valueToneClass()}" th:text="${m.formattedValue()}"></strong>
+                                    <span class="stat-card__unit" th:text="${m.unit}"></span>
+                                </p>
+                                <p class="stat-card__description dashboard__metric-note" th:text="${m.note}"></p>
+                                <div class="dashboard__metric-footer">
+                                    <span class="badge" th:if="${m.badgeLabel != null}" th:classappend="${m.badgeClass()}" th:text="${m.badgeLabel}"></span>
+                                    <span class="badge" th:if="${m.badgeLabel == null}" hidden></span>
+                                    <a class="dashboard__metric-link" th:href="@{${m.href}}">
+                                        <span th:text="${m.linkLabel}"></span>
+                                        <img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}">
+                                    </a>
+                                </div>
+                            </article>
+                        </div>
                     </section>
 
                     <section class="dashboard__section" aria-labelledby="finance-title">
                         <div class="dashboard__section-head">
                             <div>
                                 <h2 class="dashboard__section-title" id="finance-title">Dòng tiền &amp; ký quỹ</h2>
-                                <p class="dashboard__section-note">Giá trị giao dịch, phí và tiền ký quỹ.</p>
+                                <p class="dashboard__section-note">Giá trị giao dịch đã giải ngân, phí nền tảng và tiền đang ký quỹ.</p>
                             </div>
-                            <a class="dashboard__link" href="/admin/payout-requests" th:href="@{/admin/payout-requests}">Xem yêu cầu rút tiền<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
+                            <a class="dashboard__link" href="/admin/manage?tab=orders" th:href="@{/admin/manage(tab='orders')}">Xem quản lý đơn đăng ký<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
                         </div>
-                        <div class="dashboard__metrics dashboard__metrics--finance" data-dashboard-finance></div>
+                        <div class="dashboard__metrics dashboard__metrics--finance" data-dashboard-finance>
+                            <article class="stat-card stat-card--compact dashboard__metric dashboard__metric--money"
+                                     th:each="f : ${dashboard.finance}"
+                                     th:classappend="${f.cardToneClass()}">
+                                <div class="stat-card__header">
+                                    <h3 class="stat-card__label dashboard__metric-label" th:text="${f.label}"></h3>
+                                    <span class="stat-card__icon stat-card__icon--small" aria-hidden="true">
+                                        <img src="/assets/icons/dashboard.svg" alt="" th:src="@{'/assets/icons/' + ${f.icon}}">
+                                    </span>
+                                </div>
+                                <p class="dashboard__metric-value">
+                                    <strong class="stat-card__value" th:classappend="${f.valueToneClass()}" th:text="${f.formattedValue()}"></strong>
+                                    <span class="stat-card__unit" th:text="${f.unit}"></span>
+                                </p>
+                                <p class="stat-card__description dashboard__metric-note" th:text="${f.note}"></p>
+                                <div class="dashboard__metric-footer">
+                                    <span class="badge" hidden></span>
+                                    <a class="dashboard__metric-link" th:href="@{${f.href}}">
+                                        <span th:text="${f.linkLabel}"></span>
+                                        <img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}">
+                                    </a>
+                                </div>
+                            </article>
+                        </div>
                     </section>
 
                     <div class="dashboard__grid">
@@ -108,45 +169,85 @@
                                 <div class="dashboard__section-head">
                                     <div>
                                         <h2 class="dashboard__section-title" id="chart-title">Biểu đồ tổng quan</h2>
-
                                     </div>
-
                                 </div>
-                                <!-- Component: Card, Badge | Nguồn: components/data-display/card.html; components/feedback/badge.html -->
                                 <div class="dashboard__charts">
                                     <article class="card dashboard__chart-card">
                                         <div class="card__header dashboard__chart-head">
                                             <div>
-                                                <h3 class="card__title">GMV theo tháng</h3>
-                                                <p class="card__description">Sáu tháng gần nhất: tổng giá trị giao dịch và phí nền tảng thu.</p>
+                                                <h3 class="card__title">Giải ngân &amp; phí nền tảng theo ngày</h3>
+                                                <p class="card__description">Thống kê từ bảng releases; chọn chỉ số và khoảng ngày cần đối soát.</p>
                                             </div>
-                                            <span class="badge badge--info">6 tháng</span>
+                                            <span class="badge badge--info">Biểu đồ cột</span>
                                         </div>
                                         <div class="card__body dashboard__chart-body">
-                                            <div class="dashboard__chart" role="img" aria-label="Biểu đồ cột GMV theo tháng" data-gmv-chart></div>
-                                            <ul class="dashboard__legend" aria-hidden="true">
-                                                <li class="dashboard__legend-item"><span class="dashboard__swatch dashboard__swatch--gmv" aria-hidden="true"></span>GMV đã thanh toán</li>
-                                                <li class="dashboard__legend-item"><span class="dashboard__swatch dashboard__swatch--fee" aria-hidden="true"></span>Phí nền tảng thu</li>
-                                            </ul>
-                                            <p class="dashboard__chart-summary" data-gmv-summary></p>
+                                            <form class="dashboard__chart-range" method="get" action="/admin/dashboard" th:action="@{/admin/dashboard}" data-dashboard-range-form>
+                                                <label for="dashboard-range-from">Từ ngày</label>
+                                                <input id="dashboard-range-from" name="from" type="date" data-range-from th:value="${dashboard.from}">
+                                                <label for="dashboard-range-to">Đến ngày</label>
+                                                <input id="dashboard-range-to" name="to" type="date" data-range-to th:value="${dashboard.to}">
+                                                <label for="dashboard-range-metric">Chỉ số</label>
+                                                <select id="dashboard-range-metric" name="metric" data-range-metric>
+                                                    <option value="platformFeeReleased" th:selected="${dashboard.metric == 'platformFeeReleased'}">Phí nền tảng (VND)</option>
+                                                    <option value="grossReleased" th:selected="${dashboard.metric == 'grossReleased'}">Tổng giải ngân GMV (VND)</option>
+                                                    <option value="tutorNetReleased" th:selected="${dashboard.metric == 'tutorNetReleased'}">Thực nhận gia sư (VND)</option>
+                                                    <option value="count" th:selected="${dashboard.metric == 'count'}">Số buổi giải ngân</option>
+                                                </select>
+                                                <button class="button button--secondary button--small" type="submit">Lọc</button>
+                                            </form>
+                                            <div class="dashboard__chart" role="region" aria-label="Biểu đồ cột doanh thu và phí theo ngày" data-gmv-chart>
+                                                <p class="chart__error" role="alert" th:if="${dashboard.revenueSeries.invalid()}">Khoảng ngày không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
+                                                <p class="chart__empty" th:if="${!dashboard.revenueSeries.invalid() and dashboard.revenueSeries.rows().isEmpty()}">Không có sự kiện giải ngân trong khoảng ngày này.</p>
+                                            </div>
+                                            <p class="dashboard__chart-summary" data-gmv-summary th:text="${dashboard.revenueSeriesSummary()}"></p>
                                         </div>
+                                    </article>
 
+                                    <article class="card dashboard__chart-card">
+                                        <div class="card__header dashboard__chart-head">
+                                            <div>
+                                                <h3 class="card__title">Cơ cấu trạng thái đơn đăng ký</h3>
+                                                <p class="card__description">Phân bố toàn bộ đơn đăng ký trên hệ thống theo trạng thái xử lý.</p>
+                                            </div>
+                                            <span class="badge badge--info">Biểu đồ tròn</span>
+                                        </div>
+                                        <div class="card__body dashboard__chart-body">
+                                            <div data-order-status-pie>
+                                                <p class="chart__empty" th:if="${dashboard.totalOrders() == 0}">Chưa có đơn đăng ký trong cơ sở dữ liệu.</p>
+                                            </div>
+                                        </div>
                                     </article>
 
                                     <article class="card dashboard__chart-card">
                                         <div class="card__header dashboard__chart-head">
                                             <div>
                                                 <h3 class="card__title">Cơ cấu dòng tiền ký quỹ</h3>
-                                                <p class="card__description">Tỷ trọng các trạng thái tiền trong 30 ngày gần nhất.</p>
+                                                <p class="card__description">Tỷ trọng các trạng thái dòng tiền giải ngân, ký quỹ, chờ thanh toán và chờ hoàn.</p>
                                             </div>
                                             <span class="badge badge--escrow">Escrow</span>
                                         </div>
                                         <div class="card__body dashboard__chart-body">
-                                            <div class="dashboard__stack" role="img" aria-label="Biểu đồ thanh tỷ trọng các trạng thái dòng tiền ký quỹ" data-escrow-chart></div>
-                                            <ul class="dashboard__mix-list" data-escrow-list></ul>
-                                            <p class="dashboard__chart-summary" data-escrow-summary></p>
+                                            <div class="dashboard__stack" role="img" aria-label="Biểu đồ thanh tỷ trọng các trạng thái dòng tiền ký quỹ" data-escrow-chart>
+                                                <span th:each="seg : ${dashboard.escrowMix}"
+                                                      class="dashboard__stack-segment"
+                                                      th:classappend="${'dashboard__stack-segment--' + seg.key}"
+                                                      th:style="${seg.widthStyle()}"></span>
+                                            </div>
+                                            <ul class="dashboard__mix-list" data-escrow-list>
+                                                <li class="dashboard__mix-item" th:each="seg : ${dashboard.escrowMix}">
+                                                    <span class="dashboard__mix-label">
+                                                        <span aria-hidden="true" class="dashboard__swatch" th:classappend="${'dashboard__swatch--' + seg.key}"></span>
+                                                        <span th:text="${seg.label}"></span>
+                                                    </span>
+                                                    <span class="dashboard__mix-value">
+                                                        <span th:text="${seg.formattedValue()}"></span>
+                                                        <span class="dashboard__mix-share" th:text="${' · ' + seg.percentLabel()}"></span>
+                                                    </span>
+                                                </li>
+                                            </ul>
+                                            <p class="dashboard__chart-summary" data-escrow-summary th:text="${dashboard.escrowMixSummary()}"></p>
                                         </div>
-                                        <div class="card__footer dashboard__chart-caption">Tổng dòng tiền <strong data-escrow-total></strong>.</div>
+                                        <div class="card__footer dashboard__chart-caption">Tổng dòng tiền <strong data-escrow-total th:text="${dashboard.formattedEscrowMixTotal()}"></strong>.</div>
                                     </article>
                                 </div>
                             </section>
@@ -155,13 +256,36 @@
                                 <div class="dashboard__section-head">
                                     <div>
                                         <h2 class="dashboard__section-title" id="activity-title">Hoạt động hệ thống gần đây</h2>
-                                        <p class="dashboard__section-note">Thời gian theo múi giờ Việt Nam.</p>
+                                        <p class="dashboard__section-note">Thời gian theo múi giờ Việt Nam (Asia/Ho_Chi_Minh).</p>
                                     </div>
                                     <a class="dashboard__link" href="/admin/audit-logs" th:href="@{/admin/audit-logs}">Xem toàn bộ nhật ký hệ thống<img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
                                 </div>
-                                <!-- Component: Card, Avatar, Badge, InfoRow | Nguồn: components/data-display/{card,avatar,info-row}.html; components/feedback/badge.html -->
                                 <div class="card dashboard__activity-card">
-                                    <ol class="dashboard__activity" data-dashboard-activity></ol>
+                                    <ol class="dashboard__activity" data-dashboard-activity>
+                                        <li class="dashboard__activity-item" th:each="act : ${dashboard.recentActivities}">
+                                            <span class="avatar avatar--small" aria-hidden="true" th:text="${act.groupLabel().substring(0, 1)}">H</span>
+                                            <div class="dashboard__activity-body">
+                                                <div class="dashboard__activity-head">
+                                                    <span class="badge" th:classappend="${act.badgeClass()}" th:text="${act.actorDisplayName()}"></span>
+                                                    <strong class="dashboard__activity-title" th:text="${act.actionLabel()}"></strong>
+                                                    <time class="dashboard__activity-time" th:attr="datetime=${act.createdAt}" th:text="${act.createdLabel()}"></time>
+                                                </div>
+                                                <dl class="info-row info-row--compact">
+                                                    <dt class="info-row__label">Đối tượng</dt>
+                                                    <dd class="info-row__value" th:text="${act.targetLabel + (act.targetRef != null and !act.targetRef.isBlank() ? ' · ' + act.targetRef : '')}"></dd>
+                                                </dl>
+                                                <dl class="info-row info-row--compact">
+                                                    <dt class="info-row__label">Kết quả</dt>
+                                                    <dd class="info-row__value" th:text="${act.summary}"></dd>
+                                                </dl>
+                                                <a class="dashboard__link dashboard__activity-link"
+                                                   th:href="${act.targetHref != null ? act.targetHref : '/admin/audit-logs'}">
+                                                    <span>Xem bản ghi liên quan</span>
+                                                    <img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}">
+                                                </a>
+                                            </div>
+                                        </li>
+                                    </ol>
                                 </div>
                             </section>
                         </div>
@@ -171,13 +295,25 @@
                                 <div class="card__header dashboard__panel-head">
                                     <div>
                                         <h2 class="card__title dashboard__panel-title" id="integrity-title">Tính toàn vẹn dòng tiền</h2>
-
                                     </div>
-                                    <span class="badge badge--success" data-dashboard-integrity-score>Đang kiểm tra…</span>
+                                    <span class="badge badge--success" data-dashboard-integrity-score
+                                          th:text="${dashboard.integrityPassed + ' / ' + dashboard.integrityChecks.size() + ' đạt'}">3 / 3 đạt</span>
                                 </div>
-                                <div class="card__body dashboard__panel-body" data-dashboard-checks></div>
+                                <div class="card__body dashboard__panel-body" data-dashboard-checks>
+                                    <div class="dashboard__check" th:each="chk : ${dashboard.integrityChecks}">
+                                        <div class="dashboard__check-head">
+                                            <h3 class="dashboard__check-title" th:text="${chk.title}"></h3>
+                                            <span class="badge" th:classappend="${chk.badgeClass()}" th:text="${chk.badgeLabel}"></span>
+                                        </div>
+                                        <p class="dashboard__check-description" th:text="${chk.description}"></p>
+                                        <dl class="info-row info-row--compact">
+                                            <dt class="info-row__label">Kết quả quét</dt>
+                                            <dd class="info-row__value" th:text="${chk.value}"></dd>
+                                        </dl>
+                                    </div>
+                                </div>
                                 <div class="card__footer dashboard__panel-foot">
-                                    <p class="dashboard__foot-note" data-dashboard-integrity-time></p>
+                                    <p class="dashboard__foot-note" data-dashboard-integrity-time th:text="${'Cập nhật lúc ' + dashboard.asOfLabel}"></p>
                                     <p class="dashboard__foot-note">Không cho phép điều chỉnh số dư thủ công.</p>
                                 </div>
                             </section>
@@ -186,86 +322,22 @@
                                 <div class="card__header dashboard__panel-head">
                                     <div>
                                         <h2 class="card__title dashboard__panel-title" id="service-title">Dịch vụ nền</h2>
-
                                     </div>
                                 </div>
-                                <div class="card__body dashboard__panel-body" data-dashboard-services></div>
+                                <div class="card__body dashboard__panel-body" data-dashboard-services>
+                                    <div class="dashboard__service" th:each="srv : ${dashboard.services}">
+                                        <span class="dashboard__service-dot" aria-hidden="true"
+                                              th:classappend="${!srv.ok ? 'dashboard__service-dot--warning' : ''}"></span>
+                                        <p class="dashboard__service-label" th:text="${srv.label}"></p>
+                                        <span class="badge" th:classappend="${srv.badgeClass()}" th:text="${srv.badgeLabel}"></span>
+                                    </div>
+                                </div>
                             </section>
-
                         </aside>
                     </div>
                 </div>
-                <noscript><p class="dashboard__noscript">Vui lòng bật JavaScript để tải số liệu tổng quan, biểu đồ và các hàng đợi cần xử lý.</p></noscript>
             </div>
         </main>
-
-        <template id="dashboard-metric-template">
-            <article class="stat-card stat-card--compact dashboard__metric">
-                <div class="stat-card__header">
-                    <h3 class="stat-card__label dashboard__metric-label" data-metric-label></h3>
-                    <span class="stat-card__icon stat-card__icon--small" aria-hidden="true"><img src="/assets/icons/dashboard.svg" alt="" data-metric-icon th:src="@{/assets/icons/dashboard.svg}"></span>
-                </div>
-                <p class="dashboard__metric-value"><strong class="stat-card__value" data-metric-value></strong><span class="stat-card__unit" data-metric-unit></span></p>
-                <p class="stat-card__description dashboard__metric-note" data-metric-note></p>
-                <div class="dashboard__metric-footer">
-                    <span class="badge" data-metric-badge></span>
-                    <a class="dashboard__metric-link" data-metric-link href="/admin/audit-logs" th:href="@{/admin/audit-logs}"><span data-metric-link-label></span><img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
-                </div>
-            </article>
-        </template>
-
-        <template id="dashboard-queue-template">
-            <li class="dashboard__queue-item">
-                <span class="dashboard__queue-icon" aria-hidden="true"><img src="/assets/icons/clock.svg" alt="" data-queue-icon th:src="@{/assets/icons/clock.svg}"></span>
-                <div class="dashboard__queue-main">
-                    <div class="dashboard__queue-heading">
-                        <h3 class="dashboard__queue-title" data-queue-title></h3>
-                        <span class="badge" data-queue-badge></span>
-                    </div>
-                    <p class="dashboard__queue-meta" data-queue-meta></p>
-                    <p class="dashboard__queue-reason" data-queue-reason></p>
-                </div>
-                <div class="dashboard__queue-side">
-                    <p class="dashboard__queue-count" data-queue-count></p>
-                    <a class="button button--outline button--small" data-queue-link href="/admin/tutor-review-queue?status=pending" th:href="@{/admin/tutor-review-queue?status=pending}"><span data-queue-link-label>Xem hàng đợi</span></a>
-                </div>
-            </li>
-        </template>
-
-        <template id="dashboard-activity-template">
-            <li class="dashboard__activity-item">
-                <span class="avatar avatar--small" aria-hidden="true" data-activity-avatar></span>
-                <div class="dashboard__activity-body">
-                    <div class="dashboard__activity-head">
-                        <span class="badge" data-activity-actor></span>
-                        <strong class="dashboard__activity-title" data-activity-title></strong>
-                        <time class="dashboard__activity-time" datetime="" data-activity-time></time>
-                    </div>
-                    <dl class="info-row info-row--compact"><dt class="info-row__label">Đối tượng</dt><dd class="info-row__value" data-activity-target></dd></dl>
-                    <dl class="info-row info-row--compact"><dt class="info-row__label">Kết quả</dt><dd class="info-row__value" data-activity-result></dd></dl>
-                    <a class="dashboard__link dashboard__activity-link" data-activity-link href="/admin/audit-logs" th:href="@{/admin/audit-logs}"><span data-activity-link-label>Xem bản ghi liên quan</span><img class="dashboard__link-icon" src="/assets/icons/chevron-right.svg" alt="" th:src="@{/assets/icons/chevron-right.svg}"></a>
-                </div>
-            </li>
-        </template>
-
-        <template id="dashboard-check-template">
-            <div class="dashboard__check">
-                <div class="dashboard__check-head">
-                    <h3 class="dashboard__check-title" data-check-title></h3>
-                    <span class="badge" data-check-badge></span>
-                </div>
-                <p class="dashboard__check-description" data-check-description></p>
-                <dl class="info-row info-row--compact"><dt class="info-row__label">Kết quả quét</dt><dd class="info-row__value" data-check-value></dd></dl>
-            </div>
-        </template>
-
-        <template id="dashboard-service-template">
-            <div class="dashboard__service">
-                <span class="dashboard__service-dot" aria-hidden="true" data-service-dot></span>
-                <p class="dashboard__service-label" data-service-label></p>
-                <span class="badge" data-service-badge></span>
-            </div>
-        </template>
     </div>
     <th:block th:replace="${scripts}"></th:block>
 </body>

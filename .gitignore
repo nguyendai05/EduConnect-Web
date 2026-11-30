@@ -33,6 +33,7 @@ replay_pid*
 
 # Temporary files
 *.tmp
+~$*
 
 # Local environment configuration
 .evn.local
@@ -40,3 +41,19 @@ replay_pid*
 
 # Minh chứng riêng tư tải lên khi chạy local
 storage/
+
+# Trọng số mô hình AI, dữ liệu thô & môi trường Python (BS01)
+__pycache__/
+*.py[cod]
+ai/**/.venv/
+ai/**/model_bundle/
+ai/dataset/*.jsonl
+*.safetensors
+*.pt
+*.onnx
+*.tar.gz
+*.joblib
+
+# Tài liệu báo cáo / ôn tập cá nhân & script chạy tunnel máy local
+docs/bao-cao/
+start-dev-cloudflare.bat

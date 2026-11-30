@@ -15,6 +15,8 @@
 <link rel="stylesheet" th:href="@{/css/components/navigation/breadcrumb.css}">
 <link rel="stylesheet" href="/css/pages/home.css" th:href="@{/css/pages/home.css}">
 <link rel="stylesheet" href="/css/pages/profile/live.css" th:href="@{/css/pages/profile/live.css}">
+<link rel="stylesheet" href="/css/components/domain/review/review-section.css" th:href="@{/css/components/domain/review/review-section.css}">
+<link rel="stylesheet" href="/css/components/domain/report/report-section.css" th:href="@{/css/components/domain/report/report-section.css}">
 <link rel="stylesheet" th:href="@{/css/pages/dat-render.css}">
 </th:block>
 <th:block th:fragment="headScripts">
@@ -56,6 +58,7 @@
                                 <p class="pt-badges">
                                     <span class="badge badge--success">Hồ sơ đã được duyệt</span>
                                     <span class="badge badge--neutral" th:text="${tutor.experienceLabel()}">5 năm kinh nghiệm</span>
+                                    <span class="badge badge--info" th:if="${tutorReviews != null and tutorReviews.summary.hasReviews()}" th:text="${tutorReviews.summary.summaryBadgeText()}">5,0 ★ (1 đánh giá)</span>
                                 </p>
                             </div>
                         </div>
@@ -102,6 +105,8 @@
                             <a class="button button--outline" th:if="${tutor.offerings.hasNext()}" th:href="@{/tutor/profile(id=${tutor.id},page=${tutor.offerings.number + 1})}">Trang sau</a>
                         </nav>
                     </section>
+
+                    <th:block th:replace="~{fragments/review-section :: publicList(${tutorReviews}, '/tutor/profile', ${tutor.id})}"></th:block>
                 </div>
 
                 <aside class="pl-side" aria-label="Liên hệ gia sư">
@@ -117,6 +122,7 @@
                         <a class="button button--outline pl-block" th:if="${currentUser != null and currentUser.id == tutor.id}" th:href="@{/tutor/my-profile}">Chỉnh sửa hồ sơ của tôi</a>
                         <p class="pl-hint">Học phí được giữ ký quỹ và chỉ chuyển cho gia sư theo từng buổi bạn xác nhận.</p>
                     </section>
+                    <th:block th:replace="~{fragments/report-section :: tutorAction(${tutor})}"></th:block>
                 </aside>
             </div>
             </th:block>

@@ -60,11 +60,17 @@ public class AdminManagePageController {
                                @RequestParam(required = false) String role, @RequestParam(required = false) String filter,
                                @RequestParam(defaultValue = "0") int page, RedirectAttributes redirect) {
         try {
-            service.changeStatus(principal, id, form);
+            var result = service.changeStatus(principal, id, form);
+            String mailSuffix = "";
+            if (result != null && result.changed()) {
+                mailSuffix = result.mailOutcome() == com.educonnect.admin.service.AccountStatusMailSender.Outcome.SENT
+                        ? " Đã gửi email thông báo tự động tới " + result.email() + "."
+                        : " (Chưa gửi được email tới " + result.email() + " — hộp thư thử nghiệm hoặc cấu hình SMTP bị từ chối).";
+            }
             redirect.addFlashAttribute("success", switch (form.getStatus()) {
-                case "LOCKED" -> "Đã khóa tài khoản. Các phiên đang đăng nhập của họ bị thu hồi.";
-                case "DISABLED" -> "Đã vô hiệu hóa tài khoản. Các phiên đang đăng nhập của họ bị thu hồi.";
-                default -> "Đã mở khóa tài khoản.";
+                case "LOCKED" -> "Đã khóa tài khoản và thu hồi các phiên đang đăng nhập." + mailSuffix;
+                case "DISABLED" -> "Đã vô hiệu hóa tài khoản và thu hồi các phiên đang đăng nhập." + mailSuffix;
+                default -> "Đã mở khóa tài khoản." + mailSuffix;
             });
         } catch (ServiceProblem problem) {
             if (problem.getStatus().value() == 403 && "Tài khoản không có quyền thực hiện thao tác này.".equals(problem.getMessage())) throw problem;

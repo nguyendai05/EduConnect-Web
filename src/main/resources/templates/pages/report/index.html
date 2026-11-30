@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/user :: page(~{::title}, 'none', ~{::styles}, ~{::content}, ~{::scripts}, ~{::headScripts}, false)}">
+<head>
+<title>Báo cáo của tôi · Edu Connect</title>
+<th:block th:fragment="styles">
+<link rel="stylesheet" th:href="@{/css/utilities.css}">
+<link rel="stylesheet" th:href="@{/css/layouts.css}">
+<link rel="stylesheet" th:href="@{/css/components/form/input.css}">
+<link rel="stylesheet" th:href="@{/css/components/form/select.css}">
+<link rel="stylesheet" th:href="@{/css/components/form/textarea.css}">
+<link rel="stylesheet" th:href="@{/css/components/action/button.css}">
+<link rel="stylesheet" th:href="@{/css/components/feedback/alert.css}">
+<link rel="stylesheet" th:href="@{/css/components/feedback/badge.css}">
+<link rel="stylesheet" th:href="@{/css/components/layout/user-header.css}">
+<link rel="stylesheet" th:href="@{/css/components/layout/account-footer.css}">
+<link rel="stylesheet" th:href="@{/css/pages/profile/live.css}">
+<link rel="stylesheet" th:href="@{/css/components/domain/report/report-section.css}">
+</th:block>
+<th:block th:fragment="headScripts">
+</th:block>
+<th:block th:fragment="scripts">
+<script th:src="@{/js/core/route.js}" defer></script>
+<script th:src="@{/js/core/user-header.js}" defer></script>
+<script th:src="@{/js/pages/report/live.js}" defer></script>
+</th:block>
+</head>
+<body class="profile-page" th:fragment="content">
+    <th:block th:replace="~{fragments/header-user :: header(${active}, 'v1')}"></th:block>
+    <main class="user-shell__main">
+        <div class="user-shell__content pl">
+            <h1 class="sr-only">Báo cáo vi phạm &amp; hỗ trợ tranh chấp</h1>
+
+            <section class="pl-messages" aria-live="polite">
+                <div class="alert alert--success" role="status" th:if="${success != null}"><p th:text="${success}"></p></div>
+                <div class="alert alert--error" role="alert" th:if="${pageError != null}"><p th:text="${pageError}"></p></div>
+            </section>
+
+            <section class="pl-card report-section" id="report-create-card" aria-labelledby="new-report-title" th:if="${myReports != null}">
+                <div class="report-section__head">
+                    <div>
+                        <h2 id="new-report-title">Gửi báo cáo mới</h2>
+                        <p class="pl-hint">Báo cáo sẽ được gửi tới quản trị viên để xác minh cùng tệp minh chứng riêng tư (nếu có).</p>
+                    </div>
+                </div>
+
+                <div class="alert alert--contextual" th:if="${targetPreview == null and myReports.contractTargets.isEmpty()}">
+                    <div class="alert__content">
+                        <p class="alert__message">Bạn hiện chưa có hợp đồng nào trong danh sách. Để báo cáo một gia sư cụ thể, hãy mở hồ sơ gia sư đó rồi chọn <strong>Báo cáo vi phạm</strong>.</p>
+                    </div>
+                </div>
+
+                <form class="report-form" method="post" enctype="multipart/form-data"
+                      th:action="@{/reports/submit(_csrf=${_csrf?.token})}"
+                      th:if="${targetPreview != null or !myReports.contractTargets.isEmpty()}"
+                      data-report-create-form>
+                    <input type="hidden" name="returnTo" th:value="${reportForm != null ? reportForm.returnTo : ''}">
+
+                    <div class="report-form__field" th:if="${targetPreview != null}">
+                        <label>Đối tượng bị báo cáo</label>
+                        <input type="hidden" name="targetUserId" th:value="${targetPreview.userId}">
+                        <p class="report-section__resolution">
+                            <strong th:text="${targetPreview.displayName}">Gia sư</strong>
+                            <span class="pl-muted" th:text="${' · ' + targetPreview.roleLabel}">Gia sư</span>
+                            — <a th:href="@{/reports}">Đổi sang chọn theo hợp đồng</a>
+                        </p>
+                    </div>
+
+                    <div class="report-form__field" th:if="${targetPreview == null}">
+                        <label for="report-contract">Hợp đồng &amp; đối tác liên quan</label>
+                        <select class="select-control select-control--native" id="report-contract" name="relatedContractId" required>
+                            <option value="">-- Chọn hợp đồng liên quan --</option>
+                            <option th:each="opt : ${myReports.contractTargets}"
+                                    th:value="${opt.contractId}"
+                                    th:selected="${reportForm != null and reportForm.relatedContractId == opt.contractId}"
+                                    th:text="${opt.optionLabel()}"></option>
+                        </select>
+                    </div>
+
+                    <div class="report-form__field">
+                        <label for="report-reason">Nhóm lý do</label>
+                        <select class="select-control select-control--native" id="report-reason" name="reasonCode" required
+                                th:with="selectedReason=${reportForm != null ? reportForm.reasonCode : ''}">
+                            <option value="">-- Chọn lý do báo cáo --</option>
+                            <option value="CONTENT" th:selected="${selectedReason == 'CONTENT'}">Nội dung khóa học / hồ sơ sai sự thật</option>
+                            <option value="CONDUCT" th:selected="${selectedReason == 'CONDUCT'}">Thái độ &amp; ứng xử không phù hợp</option>
+                            <option value="PAYMENT" th:selected="${selectedReason == 'PAYMENT'}">Thanh toán &amp; học phí</option>
+                            <option value="NO_SHOW" th:selected="${selectedReason == 'NO_SHOW'}">Vắng buổi học không thông báo</option>
+                            <option value="OTHER" th:selected="${selectedReason == 'OTHER'}">Vấn đề khác</option>
+                        </select>
+                    </div>
+
+                    <div class="report-form__field">
+                        <label for="report-description">Mô tả chi tiết sự việc</label>
+                        <textarea class="textarea-control" id="report-description" name="description" rows="5"
+                                  minlength="10" maxlength="2000" required data-report-description
+                                  placeholder="Mô tả rõ thời gian, diễn biến và nội dung cần quản trị viên kiểm tra (10–2.000 ký tự)…"
+                                  th:text="${reportForm != null ? reportForm.description : ''}"></textarea>
+                        <p class="pl-hint" data-report-desc-count>0/2000</p>
+                    </div>
+
+                    <div class="report-form__field">
+                        <label for="report-files">Tệp minh chứng đính kèm (tùy chọn)</label>
+                        <input id="report-files" type="file" name="files" multiple
+                               accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+                        <p class="pl-hint">Hỗ trợ PDF, PNG hoặc JPG; tối đa 5 tệp, mỗi tệp tối đa 5 MB. Chỉ bạn và quản trị viên xem được.</p>
+                        <p class="pl-hint" data-report-files-note></p>
+                    </div>
+
+                    <div class="report-form__actions">
+                        <button class="button button--primary" type="submit">Gửi báo cáo</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="pl-card report-section" id="my-reports-list" aria-labelledby="my-reports-title" th:if="${myReports != null}">
+                <div class="report-section__head">
+                    <div>
+                        <h2 id="my-reports-title">Báo cáo đã gửi</h2>
+                        <p class="pl-muted" th:text="${myReports.total + ' báo cáo'}">0 báo cáo</p>
+                    </div>
+                </div>
+
+                <p class="pl-muted" th:if="${myReports.empty}">Bạn chưa gửi báo cáo nào.</p>
+
+                <ul class="report-section__list" th:unless="${myReports.empty}">
+                    <li class="report-section__item" th:each="r : ${myReports.rows}">
+                        <div class="report-section__item-top">
+                            <div>
+                                <span class="report-section__code" th:text="${r.publicCode}">RPT</span>
+                                <span class="badge" th:classappend="${r.statusBadge()}" th:text="${r.statusLabel()}">Trạng thái</span>
+                                <span class="badge badge--neutral" th:text="${r.reasonLabel()}">Lý do</span>
+                            </div>
+                            <a class="button button--outline button--small" th:href="@{/reports/detail(id=${r.id})}">Xem chi tiết</a>
+                        </div>
+                        <p class="report-section__meta" th:text="${'Đối tượng: ' + r.targetName + (r.contractCode != null ? ' · Hợp đồng: ' + r.contractCode : '') + ' · Gửi lúc ' + r.createdLabel() + ' (UTC+7)'}"></p>
+                        <p class="report-section__desc" th:text="${r.descriptionPreview()}"></p>
+                        <p class="report-section__resolution" th:if="${r.isTerminal() and r.resolution != null}" th:text="${'Kết luận: ' + r.resolution}"></p>
+                    </li>
+                </ul>
+
+                <nav class="pl-pager" aria-label="Phân trang báo cáo đã gửi" th:if="${myReports.totalPages() > 1}">
+                    <a class="button button--outline button--small" th:if="${myReports.hasPrevious()}"
+                       th:href="@{/reports(page=${myReports.page - 1})}">Trang trước</a>
+                    <span class="pl-muted" th:text="${'Trang ' + (myReports.page + 1) + ' / ' + myReports.totalPages()}"></span>
+                    <a class="button button--outline button--small" th:if="${myReports.hasNext()}"
+                       th:href="@{/reports(page=${myReports.page + 1})}">Trang sau</a>
+                </nav>
+            </section>
+        </div>
+    </main>
+    <th:block th:replace="~{fragments/footer-account :: footer(${active}, 'v1')}"></th:block>
+    <th:block th:replace="${scripts}"></th:block>
+</body>
+</html>

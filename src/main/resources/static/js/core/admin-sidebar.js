@@ -6,6 +6,7 @@
 (() => {
   /** Trang chi tiết được coi là đang ở mục hàng đợi cha của nó. */
   const ACTIVE_PARENT = {
+    'offering-review-detail': 'manage',
     'tutor-review-detail': 'tutor-review-queue',
     'job-review-detail': 'job-review-queue',
     'report-detail': 'reports',
@@ -83,10 +84,18 @@
     })
 
     const syncCounts = () => {
+      const hasPreviewStore = Boolean(window.EduStore || window.EduTutorReview || window.EduPayout)
       const values = summary()
       sidebars.forEach(sidebar => ITEMS.filter(item => item.count).forEach(item => {
         const badge = sidebar.querySelector(`[data-admin-count="${item.count}"]`)
         if (!badge) return
+        if (!hasPreviewStore && badge.dataset.serverCount !== undefined) {
+          const serverValue = Number(badge.dataset.serverCount || 0)
+          badge.textContent = serverValue > 0 ? String(serverValue) : ''
+          badge.hidden = serverValue <= 0
+          if (serverValue > 0) badge.setAttribute('aria-label', `${serverValue} ${item.unit}`)
+          return
+        }
         const value = values[item.count]
         badge.textContent = String(value)
         badge.hidden = false

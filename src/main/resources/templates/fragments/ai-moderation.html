@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- BS01: Thanh công cụ sàng lọc AI & duyệt hàng loạt trên trang hàng đợi -->
+<th:block th:fragment="queueToolbar(summary, returnUrl)">
+    <link rel="stylesheet" th:href="@{/css/components/domain/moderation/ai-moderation.css}">
+    <script th:src="@{/js/pages/admin/ai-moderation.js}" defer></script>
+    <section class="ai-mod-toolbar" aria-label="Trợ lý AI sàng lọc hàng đợi" data-ai-toolbar th:if="${summary != null}">
+        <div class="ai-mod-head">
+            <div class="ai-mod-title-wrap">
+                <h2 class="ai-mod-title">Trợ lý AI hỗ trợ sàng lọc nội dung (PhoBERT)</h2>
+                <span class="ai-mod-model" th:if="${summary.activeModelVersion != null}" th:text="${summary.activeModelVersion}">phobert-v1</span>
+                <span class="ai-mod-model" th:if="${!summary.aiEnabled}">Đang tắt kết nối AI</span>
+            </div>
+            <div class="ai-mod-actions" th:if="${summary.aiEnabled and summary.pendingView}">
+                <form method="post" th:action="@{/admin/moderation/scan}">
+                    <input type="hidden" name="targetType" th:value="${summary.targetType.name()}">
+                    <input type="hidden" name="returnTo" th:value="${returnUrl}">
+                    <button class="button button--outline button--small" type="submit">
+                        <span th:text="${summary.unanalyzedCount > 0 ? 'Quét AI các mục chờ duyệt (' + summary.unanalyzedCount + ')' : 'Quét lại AI hàng đợi'}">Quét AI</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="ai-mod-chips" role="group" aria-label="Lọc nhanh trên trang theo kết quả AI" th:if="${summary.totalRows > 0}">
+            <button class="ai-mod-chip is-active" type="button" data-ai-filter="ALL" th:text="${'Tất cả trên trang (' + summary.totalRows + ')'}">Tất cả</button>
+            <button class="ai-mod-chip" type="button" data-ai-filter="SAFE_TO_APPROVE" th:text="${'Có thể duyệt (' + summary.safeCount + ')'}">Có thể duyệt</button>
+            <button class="ai-mod-chip" type="button" data-ai-filter="NEEDS_REVIEW" th:text="${'Cần xem xét (' + summary.needsReviewCount + ')'}">Cần xem xét</button>
+            <button class="ai-mod-chip" type="button" data-ai-filter="VIOLATION_SUSPECTED" th:text="${'Có dấu hiệu vi phạm (' + summary.violationCount + ')'}">Có dấu hiệu vi phạm</button>
+            <button class="ai-mod-chip" type="button" data-ai-filter="UNANALYZED" th:text="${'Chưa phân tích (' + summary.unanalyzedCount + ')'}">Chưa phân tích</button>
+        </div>
+
+        <div class="ai-mod-bulk-bar" th:if="${summary.canBulkApprove()}">
+            <p class="ai-mod-note">Chỉ các mục đang chờ duyệt thuộc nhóm <strong>Có thể duyệt</strong> và đúng phiên bản hiện tại mới cho phép tích chọn duyệt nhanh. Quản trị viên kiểm tra danh sách trước khi xác nhận.</p>
+            <form id="ai-bulk-form" class="ai-mod-actions" method="post" th:action="@{/admin/moderation/bulk-approve}">
+                <input type="hidden" name="targetType" th:value="${summary.targetType.name()}">
+                <input type="hidden" name="returnTo" th:value="${returnUrl}">
+                <button class="button button--outline button--small" type="button" data-ai-select-all
+                        th:text="${'Chọn tất cả Có thể duyệt (' + summary.bulkEligibleCount + ')'}">Chọn tất cả</button>
+                <button class="button button--primary button--small" type="submit" data-ai-bulk-submit disabled>Duyệt nhanh mục đã chọn (0)</button>
+            </form>
+        </div>
+        <p class="ai-mod-note" th:if="${!summary.canBulkApprove() and summary.pendingView}">
+            AI chỉ đóng vai trò gợi ý ưu tiên kiểm tra; mục nghi vấn hoặc từ chối luôn cần quản trị viên mở chi tiết để xem xét và ghi rõ lý do.
+        </p>
+    </section>
+</th:block>
+
+<!-- BS01: Huy hiệu AI & ô tích chọn duyệt nhanh gắn trên từng dòng của hàng đợi -->
+<th:block th:fragment="rowBadge(itemId)"
+          th:with="b=${aiBadges != null ? aiBadges.get(itemId) : null}">
+    <div class="ai-mod-cell" th:if="${b != null}" th:attr="data-ai-row-triage=${b.triageGroup.name()}">
+        <div class="ai-mod-pill-row">
+            <span class="badge" th:classappend="${b.badgeClass()}" th:text="${b.badgeText()}">Chưa phân tích</span>
+            <span class="ai-mod-conf" th:if="${!b.topConfidenceText().isEmpty()}" th:text="${b.topConfidenceText()}">95,0%</span>
+        </div>
+        <p class="ai-mod-reason-inline" th:if="${b.versionFresh and b.reason != null and b.triageGroup.name() != 'SAFE_TO_APPROVE'}" th:text="${b.reason}"></p>
+        <p class="ai-mod-reason-inline" th:if="${b.staleVersion}">Nội dung đã sửa sau lần quét AI</p>
+        <label class="ai-mod-check" th:if="${b.eligibleForBulkApprove()}">
+            <input type="checkbox" form="ai-bulk-form" name="items" th:value="${b.selectionToken()}" data-ai-bulk-item>
+            <span>Chọn duyệt nhanh</span>
+        </label>
+    </div>
+    <span class="badge badge--neutral" th:if="${b == null}">Chưa phân tích</span>
+</th:block>
+
+<!-- BS01: Thẻ chi tiết phân tích AI (3 xác suất + lý do + nút điền gợi ý từ chối + quét lại) -->
+<th:block th:fragment="detailCard(detail, returnUrl)">
+    <link rel="stylesheet" th:href="@{/css/components/domain/moderation/ai-moderation.css}">
+    <script th:src="@{/js/pages/admin/ai-moderation.js}" defer></script>
+    <section class="ai-mod-card" aria-labelledby="ai-detail-heading" th:if="${detail != null}">
+        <div class="ai-mod-card-head">
+            <h3 class="ai-mod-card-title" id="ai-detail-heading">Gợi ý sàng lọc AI (PhoBERT)</h3>
+            <span class="badge" th:classappend="${detail.badgeClass()}" th:text="${detail.badgeText()}">Chưa phân tích</span>
+        </div>
+
+        <p class="ai-mod-reason" th:if="${detail.reason != null}" th:text="${detail.reason}"></p>
+
+        <div class="ai-mod-probs" th:if="${detail.hasProbabilities()}">
+            <div class="ai-mod-prob-row">
+                <span>Hợp lệ (CLEAN)</span>
+                <span class="ai-mod-bar-track"><span class="ai-mod-bar-fill ai-mod-bar-clean" th:style="${'width:' + detail.cleanBarWidth() + '%'}"></span></span>
+                <span class="ai-mod-prob-val" th:text="${detail.cleanPercent()}">0%</span>
+            </div>
+            <div class="ai-mod-prob-row">
+                <span>Ngôn từ xúc phạm</span>
+                <span class="ai-mod-bar-track"><span class="ai-mod-bar-fill ai-mod-bar-offensive" th:style="${'width:' + detail.offensiveBarWidth() + '%'}"></span></span>
+                <span class="ai-mod-prob-val" th:text="${detail.offensivePercent()}">0%</span>
+            </div>
+            <div class="ai-mod-prob-row">
+                <span>Vi phạm chính sách</span>
+                <span class="ai-mod-bar-track"><span class="ai-mod-bar-fill ai-mod-bar-policy" th:style="${'width:' + detail.policyBarWidth() + '%'}"></span></span>
+                <span class="ai-mod-prob-val" th:text="${detail.policyPercent()}">0%</span>
+            </div>
+        </div>
+
+        <p class="ai-mod-meta" th:if="${detail.versionFresh}">
+            <span th:text="${'Nhãn dự đoán: ' + detail.labelText()}"></span>
+            <span th:if="${detail.matchedRule != null}" th:text="${' · Luật khớp: ' + detail.matchedRule}"></span>
+            <span th:if="${detail.modelVersion != null}" th:text="${' · Mô hình: ' + detail.modelVersion}"></span>
+            <span th:if="${detail.latencyMs != null}" th:text="${' · ' + detail.latencyMs + ' ms'}"></span>
+            <span th:text="${' · Lúc ' + detail.analyzedLabel() + ' (v' + detail.entityVersion + ')'}"></span>
+        </p>
+
+        <div class="ai-mod-card-actions">
+            <button class="button button--outline button--small" type="button"
+                    th:if="${detail.pendingReview and detail.suggestedRejectNote != null}"
+                    th:attr="data-ai-fill-reason=${detail.suggestedRejectNote}">Điền gợi ý lý do từ chối</button>
+            <form method="post" th:action="@{/admin/moderation/recheck}">
+                <input type="hidden" name="targetType" th:value="${detail.targetType.name()}">
+                <input type="hidden" name="targetId" th:value="${detail.targetId}">
+                <input type="hidden" name="returnTo" th:value="${returnUrl}">
+                <button class="button button--outline button--small" type="submit">Phân tích lại bằng AI</button>
+            </form>
+        </div>
+
+        <p class="ai-mod-meta">Lưu ý: AI chỉ hỗ trợ sàng lọc và sắp xếp ưu tiên; quyết định phê duyệt hoặc từ chối cuối cùng do quản trị viên chịu trách nhiệm.</p>
+    </section>
+</th:block>
+
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+
+<!-- DAI-04 (TC04): khối gửi và xem đánh giá gắn trong chi tiết hợp đồng -->
+<th:block th:fragment="contractPanel(c)"
+          th:with="rv=${contractReview != null ? contractReview : T(com.educonnect.review.dto.ContractReviewStateDTO).empty()}">
+    <section class="contract-panel review-section" id="review-section" aria-labelledby="review-panel-title"
+             th:if="${rv.visible}">
+        <div class="review-section__header">
+            <h2 id="review-panel-title">Đánh giá sau khóa học</h2>
+            <span class="badge badge--success" th:if="${rv.existing != null and !rv.existing.hidden}">Đã đánh giá</span>
+            <span class="badge badge--neutral" th:if="${rv.existing != null and rv.existing.hidden}">Đã tạm ẩn</span>
+        </div>
+
+        <article class="review-card" th:if="${rv.existing != null}">
+            <header class="review-card__head">
+                <div class="review-card__author">
+                    <span class="review-card__avatar" aria-hidden="true" th:text="${rv.existing.initials()}">HV</span>
+                    <div>
+                        <strong th:text="${rv.existing.reviewerName}">Học viên</strong>
+                        <span class="review-card__meta" th:text="${rv.existing.createdLabel()}">20/11/2026</span>
+                    </div>
+                </div>
+                <span class="review-card__stars" th:attr="aria-label=${rv.existing.ratingLabel()}" th:text="${rv.existing.starsVisual()}">★★★★★</span>
+            </header>
+            <p class="review-card__comment" th:text="${rv.existing.comment}"></p>
+            <p class="review-form__hint" th:if="${rv.existing.hidden}">Đánh giá này đang được quản trị viên tạm ẩn khỏi danh sách công khai.</p>
+
+            <details class="review-moderate" th:if="${rv.learner and !rv.existing.hidden}">
+                <summary>Chỉnh sửa đánh giá của bạn</summary>
+                <form class="review-form" method="post" th:action="@{/reviews/update}">
+                    <input type="hidden" name="contractId" th:value="${c.id}">
+                    <fieldset class="review-form__fieldset">
+                        <legend>Cập nhật số sao</legend>
+                        <div class="review-stars-picker" th:with="editStar=${reviewForm != null and reviewForm.rating != null ? reviewForm.rating : rv.existing.rating}">
+                            <label class="review-star-option">
+                                <input type="radio" name="rating" value="5" th:checked="${editStar == 5}" required>
+                                <span>★★★★★ 5 sao</span>
+                            </label>
+                            <label class="review-star-option">
+                                <input type="radio" name="rating" value="4" th:checked="${editStar == 4}">
+                                <span>★★★★☆ 4 sao</span>
+                            </label>
+                            <label class="review-star-option">
+                                <input type="radio" name="rating" value="3" th:checked="${editStar == 3}">
+                                <span>★★★☆☆ 3 sao</span>
+                            </label>
+                            <label class="review-star-option">
+                                <input type="radio" name="rating" value="2" th:checked="${editStar == 2}">
+                                <span>★★☆☆☆ 2 sao</span>
+                            </label>
+                            <label class="review-star-option">
+                                <input type="radio" name="rating" value="1" th:checked="${editStar == 1}">
+                                <span>★☆☆☆☆ 1 sao</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <div class="review-form__field">
+                        <label for="review-edit-comment">Nội dung nhận xét</label>
+                        <textarea class="review-form__textarea" id="review-edit-comment" name="comment" rows="3"
+                                  minlength="10" maxlength="1000" required
+                                  th:text="${reviewForm != null and reviewForm.comment != null ? reviewForm.comment : rv.existing.comment}"></textarea>
+                    </div>
+                    <div class="review-form__actions">
+                        <button class="contract-button" type="submit">Lưu cập nhật</button>
+                    </div>
+                </form>
+            </details>
+        </article>
+
+        <form class="review-form" method="post" th:action="@{/reviews/submit}" th:if="${rv.eligible}">
+            <input type="hidden" name="contractId" th:value="${c.id}">
+            <fieldset class="review-form__fieldset">
+                <legend>Mức độ hài lòng của bạn</legend>
+                <div class="review-stars-picker" th:with="selected=${reviewForm != null and reviewForm.rating != null ? reviewForm.rating : 5}">
+                    <label class="review-star-option">
+                        <input type="radio" name="rating" value="5" th:checked="${selected == 5}" required>
+                        <span>★★★★★ 5 sao</span>
+                    </label>
+                    <label class="review-star-option">
+                        <input type="radio" name="rating" value="4" th:checked="${selected == 4}">
+                        <span>★★★★☆ 4 sao</span>
+                    </label>
+                    <label class="review-star-option">
+                        <input type="radio" name="rating" value="3" th:checked="${selected == 3}">
+                        <span>★★★☆☆ 3 sao</span>
+                    </label>
+                    <label class="review-star-option">
+                        <input type="radio" name="rating" value="2" th:checked="${selected == 2}">
+                        <span>★★☆☆☆ 2 sao</span>
+                    </label>
+                    <label class="review-star-option">
+                        <input type="radio" name="rating" value="1" th:checked="${selected == 1}">
+                        <span>★☆☆☆☆ 1 sao</span>
+                    </label>
+                </div>
+            </fieldset>
+            <div class="review-form__field">
+                <label for="review-comment">Nhận xét về quá trình học</label>
+                <textarea class="review-form__textarea" id="review-comment" name="comment" rows="4"
+                          minlength="10" maxlength="1000" required
+                          placeholder="Chia sẻ trải nghiệm học tập, phong cách giảng dạy và mức độ tiến bộ sau khóa học…"
+                          th:text="${reviewForm != null ? reviewForm.comment : ''}"></textarea>
+                <p class="review-form__hint">Từ 10 đến 1.000 ký tự. Mỗi hợp đồng đã hoàn thành được gửi một đánh giá công khai.</p>
+            </div>
+            <div class="review-form__actions">
+                <button class="contract-button" type="submit">Gửi đánh giá</button>
+            </div>
+        </form>
+
+        <p class="review-empty" th:if="${rv.existing == null and !rv.eligible and rv.ineligibleReason != null}"
+           th:text="${rv.ineligibleReason}"></p>
+    </section>
+</th:block>
+
+<!-- DAI-04 (TC04, A08): khối tổng hợp và danh sách đánh giá công khai cho hồ sơ gia sư / chi tiết khóa học -->
+<th:block th:fragment="publicList(section, baseUrl, entityId)">
+    <section class="pl-card card review-section" id="sec-reviews" aria-labelledby="sec-reviews-title"
+             th:with="sec=${section != null ? section : T(com.educonnect.review.dto.ReviewSectionDTO).empty()}">
+        <div class="review-section__header">
+            <h2 id="sec-reviews-title">Đánh giá từ học viên</h2>
+            <span class="review-section__count" th:text="${sec.summary.totalReviews + ' đánh giá đã xác thực'}">0 đánh giá đã xác thực</span>
+        </div>
+
+        <p class="alert alert--success" role="status" th:if="${message != null}" th:text="${message}"></p>
+        <p class="alert alert--error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+
+        <div class="review-summary" th:if="${sec.summary.hasReviews()}">
+            <div class="review-summary__score">
+                <span class="review-summary__number" th:text="${sec.summary.formattedAverage()}">5,0</span>
+                <span class="review-summary__stars"
+                      th:attr="aria-label=${sec.summary.formattedAverage() + ' trên 5 sao'}"
+                      th:text="${sec.summary.starsVisual()}">★★★★★</span>
+                <p class="review-summary__total" th:text="${'Dựa trên ' + sec.summary.totalReviews + ' hợp đồng hoàn thành'}"></p>
+            </div>
+            <ul class="review-dist" aria-label="Phân bố số sao">
+                <li class="review-dist__row" th:each="star : ${#numbers.sequence(5, 1, -1)}">
+                    <span class="review-dist__label" th:text="${star + ' sao'}">5 sao</span>
+                    <progress class="review-dist__bar" max="100"
+                              th:value="${sec.summary.percentFor(star)}"
+                              th:attr="aria-label=${star + ' sao: ' + sec.summary.percentFor(star) + '%'}"></progress>
+                    <span class="review-dist__count" th:text="${sec.summary.countFor(star)}">0</span>
+                </li>
+            </ul>
+        </div>
+
+        <p class="review-empty" th:if="${sec.items.empty}">Chưa có đánh giá nào từ học viên đã hoàn thành khóa học.</p>
+
+        <ol class="review-list" th:unless="${sec.items.empty}">
+            <li class="review-card" th:each="item : ${sec.items}">
+                <header class="review-card__head">
+                    <div class="review-card__author">
+                        <span class="review-card__avatar" aria-hidden="true" th:text="${item.initials()}">HV</span>
+                        <div>
+                            <strong th:text="${item.reviewerName}">Học viên</strong>
+                            <span class="review-card__meta" th:text="${item.createdLabel()}">20/11/2026</span>
+                        </div>
+                    </div>
+                    <span class="review-card__stars" th:attr="aria-label=${item.ratingLabel()}" th:text="${item.starsVisual()}">★★★★★</span>
+                </header>
+                <p class="review-card__course" th:if="${item.courseTitle != null and !item.courseTitle.isBlank()}"
+                   th:text="${'Khóa học: ' + item.courseTitle}"></p>
+                <p class="review-card__comment" th:text="${item.comment}"></p>
+
+                <details class="review-moderate" sec:authorize="hasRole('ADMIN')">
+                    <summary>Kiểm duyệt quản trị (tạm ẩn đánh giá vi phạm)</summary>
+                    <form class="review-moderate__form" method="post" th:action="@{/admin/reviews/{id}/moderate(id=${item.id})}">
+                        <input type="hidden" name="action" value="hide">
+                        <input type="hidden" name="returnTo" th:value="${baseUrl + '?id=' + entityId}">
+                        <label class="sr-only" th:for="${'mod-reason-' + item.id}">Lý do tạm ẩn đánh giá</label>
+                        <input class="review-moderate__input" type="text" name="reason"
+                               th:id="${'mod-reason-' + item.id}" minlength="10" maxlength="500" required
+                               placeholder="Nhập lý do tạm ẩn (tối thiểu 10 ký tự)…">
+                        <div>
+                            <button class="button button--outline button--small" type="submit">Tạm ẩn đánh giá</button>
+                        </div>
+                    </form>
+                </details>
+            </li>
+        </ol>
+
+        <nav class="review-pager" aria-label="Phân trang đánh giá" th:if="${sec.totalPages() > 1}">
+            <a class="button button--outline" th:if="${sec.hasPrevious()}"
+               th:href="@{${baseUrl}(id=${entityId}, reviewPage=${sec.page - 1})}">Trang trước</a>
+            <span class="review-section__count" th:text="|Trang ${sec.page + 1} / ${sec.totalPages()}|">Trang 1 / 1</span>
+            <a class="button button--outline" th:if="${sec.hasNext()}"
+               th:href="@{${baseUrl}(id=${entityId}, reviewPage=${sec.page + 1})}">Trang sau</a>
+        </nav>
+    </section>
+</th:block>
+
+</body>
+</html>

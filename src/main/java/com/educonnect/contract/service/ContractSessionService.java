@@ -1,5 +1,7 @@
 package com.educonnect.contract.service;
 
+import com.educonnect.admin.domain.AuditLog;
+import com.educonnect.admin.repository.AuditLogJpaRepository;
 import com.educonnect.contract.CheckoutProperties;
 import com.educonnect.contract.domain.Contract;
 import com.educonnect.contract.domain.ContractSession;
@@ -8,6 +10,8 @@ import com.educonnect.contract.domain.ContractStatus;
 import com.educonnect.contract.repository.ContractSessionJpaRepository;
 import com.educonnect.lesson.domain.EnrollmentStatus;
 import com.educonnect.lesson.repository.EnrollmentJpaRepository;
+import com.educonnect.notification.domain.Notification;
+import com.educonnect.notification.repository.NotificationJpaRepository;
 import com.educonnect.order.domain.Order;
 import com.educonnect.order.domain.OrderItem;
 import com.educonnect.order.domain.OrderStatus;
@@ -24,6 +28,7 @@ import com.educonnect.wallet.service.LedgerService;
 import com.educonnect.wallet.service.LedgerService.Line;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -40,7 +45,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Buổi học của hợp đồng: ký quỹ chia theo buổi. Gia sư điểm danh, học viên xác nhận thì tiền của đúng buổi đó
@@ -59,11 +66,15 @@ public class ContractSessionService {
     private PlatformTransactionManager transactions;
     private EntityManager entityManager;
     private Clock clock;
+    private ObjectProvider<NotificationJpaRepository> notifications;
+    private ObjectProvider<AuditLogJpaRepository> audits;
 
     public ContractSessionService(ContractSessionJpaRepository sessions, ReleaseJpaRepository releases,
                                   EnrollmentJpaRepository enrollments, LedgerService ledger, StatusRecorder status,
                                   CheckoutProperties properties, PlatformTransactionManager transactions,
-                                  EntityManager entityManager, Clock clock) {
+                                  EntityManager entityManager, Clock clock,
+                                  ObjectProvider<NotificationJpaRepository> notifications,
+                                  ObjectProvider<AuditLogJpaRepository> audits) {
         this.sessions = sessions;
         this.releases = releases;
         this.enrollments = enrollments;
@@ -73,6 +84,8 @@ public class ContractSessionService {
         this.transactions = transactions;
         this.entityManager = entityManager;
         this.clock = clock;
+        this.notifications = notifications;
+        this.audits = audits;
     }
 
     /** Tạo các buổi HELD khi hợp đồng được thanh toán; mỗi buổi giữ phần ký quỹ bằng đơn giá nhân số chỗ. */
@@ -114,6 +127,13 @@ public class ContractSessionService {
         if (order.getStatus() == OrderStatus.PAID) {
             status.order(order, OrderStatus.IN_PROGRESS, user.getId(), "TUTOR", "Bắt đầu thực hiện", now);
         }
+        notifyUser(contract.getLearnerId(),
+                "session-attend:" + session.getId(),
+                "SESSION_ATTENDED",
+                "Buổi " + session.getSessionNumber() + " đang chờ bạn xác nhận",
+                "Gia sư đã điểm danh buổi " + session.getSessionNumber() + " của hợp đồng " + contract.getPublicCode()
+                        + ". Vui lòng kiểm tra và xác nhận để giải ngân học phí buổi học.",
+                order.getId(), now);
     }
 
     /** Gia sư điểm danh buổi kế tiếp của một hợp đồng (dùng cho nút điểm danh nhanh trong danh sách). */
@@ -216,18 +236,68 @@ public class ContractSessionService {
         session.setStatus(ContractSessionStatus.RELEASED);
         session.setConfirmedAt(now);
         session.setReleaseId(release.getId());
+        Order order = contract.getOrderItemReference().getOrderReference();
+        notifyUser(contract.getTutorId(),
+                "session-release:" + session.getId(),
+                "SESSION_RELEASED",
+                "Đã giải ngân buổi " + session.getSessionNumber(),
+                "Học phí thực nhận của buổi " + session.getSessionNumber() + " (hợp đồng " + contract.getPublicCode() + ") đã được cộng vào ví của bạn.",
+                order.getId(), now);
         if (sessions.countByContractIdAndStatusNot(contract.getId(), ContractSessionStatus.RELEASED) == 0) {
             finish(contract, actorId, now);
         }
     }
 
-    /** Mọi buổi đã giải ngân: đóng hợp đồng và đơn. */
+    /** Mọi buổi đã giải ngân: đóng hợp đồng và đơn, thông báo mở khóa đánh giá. */
     private void finish(Contract contract, Long actorId, Instant now) {
         Order order = lockOrder(contract);
         status.order(order, OrderStatus.COMPLETED, actorId, null, "Hoàn thành hợp đồng", now);
         contract.setCompletedAt(now);
         status.contract(contract, ContractStatus.COMPLETED, actorId, "Mọi buổi học đã hoàn thành", now);
         enrollments.findByContractId(contract.getId()).ifPresent(e -> e.setStatus(EnrollmentStatus.COMPLETED));
+
+        notifyUser(contract.getLearnerId(),
+                "contract-completed:learner:" + contract.getId(),
+                "CONTRACT_COMPLETED",
+                "Khóa học đã hoàn thành — mời bạn đánh giá",
+                "Tất cả các buổi thuộc hợp đồng " + contract.getPublicCode() + " đã hoàn tất. Bạn có thể gửi đánh giá chất lượng giảng dạy ngay bây giờ.",
+                order.getId(), now);
+        notifyUser(contract.getTutorId(),
+                "contract-completed:tutor:" + contract.getId(),
+                "CONTRACT_COMPLETED",
+                "Hợp đồng " + contract.getPublicCode() + " đã hoàn thành",
+                "Toàn bộ các buổi học của hợp đồng " + contract.getPublicCode() + " đã được xác nhận và giải ngân đầy đủ.",
+                order.getId(), now);
+
+        AuditLogJpaRepository auditRepo = audits != null ? audits.getIfAvailable() : null;
+        if (auditRepo != null) {
+            AuditLog log = AuditLog.create();
+            log.setActorUserId(actorId);
+            log.setOrderId(order.getId());
+            log.setTargetUserId(contract.getTutorId());
+            log.setActionCode("CONTRACT_COMPLETED");
+            Map<String, Object> meta = new LinkedHashMap<>();
+            meta.put("contractId", contract.getId());
+            meta.put("contractCode", contract.getPublicCode());
+            meta.put("orderCode", order.getPublicCode());
+            log.setMetadata(meta);
+            log.setCreatedAt(now);
+            auditRepo.save(log);
+        }
+    }
+
+    private void notifyUser(Long recipientId, String eventKey, String type, String title, String body, Long orderId, Instant now) {
+        NotificationJpaRepository repo = notifications != null ? notifications.getIfAvailable() : null;
+        if (repo == null || recipientId == null) return;
+        Notification n = Notification.create();
+        n.setRecipientUserId(recipientId);
+        n.setEventKey(eventKey);
+        n.setNotificationType(type);
+        n.setTitle(title);
+        n.setBody(body.length() <= 1000 ? body : body.substring(0, 999) + "…");
+        n.setOrderId(orderId);
+        n.setCreatedAt(now);
+        repo.save(n);
     }
 
     private ContractSession find(Long id) {

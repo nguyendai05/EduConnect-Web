@@ -1,18 +1,25 @@
 /**
- * Biểu đồ native (SVG + bảng accessible) dùng chung cho admin dashboard và tutor/manage.
- * Không dùng thư viện chart. Một implementation duy nhất để hai nơi không tính lệch nhau.
+ * DAI-06 (BB10, BB11, A11): Biểu đồ native (SVG + bảng accessible) dùng chung cho admin dashboard và tutor/manage.
+ * Không dùng thư viện chart bên ngoài. Một implementation duy nhất để hai nơi không tính lệch nhau.
  *
  * Quy tắc:
  * - Zero data không sinh NaN/Infinity.
  * - Luôn có nhãn chữ + bảng số liệu, không chỉ phân biệt bằng màu.
- * - Range/đơn vị/chỉ số được hiển thị rõ.
+ * - Range/đơn vị/chỉ số được hiển thị rõ; from > to báo lỗi rõ ràng, không tự đảo ngược.
  */
 (() => {
   const SVG_NS = 'http://www.w3.org/2000/svg'
 
-  const STORE = window.EduStore
-  const formatMoney = STORE ? STORE.formatMoney : (value => `${Math.round(Number(value) || 0)}`)
-  const formatNumber = STORE ? STORE.formatNumber : (value => String(Number(value) || 0))
+  const vndFormatter = new Intl.NumberFormat('vi-VN')
+  const formatMoney = value => `${vndFormatter.format(Math.round(Number(value) || 0))} ₫`
+  const formatNumber = value => vndFormatter.format(Math.round(Number(value) || 0))
+
+  const METRIC_LABELS = Object.freeze({
+    tutorNetReleased: 'Thực nhận gia sư',
+    platformFeeReleased: 'Phí nền tảng',
+    grossReleased: 'Tổng giải ngân (GMV)',
+    count: 'Số buổi giải ngân'
+  })
 
   const PALETTE = Object.freeze([
     'var(--color-primary)',
@@ -66,8 +73,8 @@
     table.appendChild(captionNode)
     const thead = el('thead')
     const headRow = el('tr')
-    headLabels.forEach((label, index) => {
-      headRow.appendChild(el(index === 0 ? 'th' : 'th', { scope: 'col' }, [document.createTextNode(label)]))
+    headLabels.forEach(label => {
+      headRow.appendChild(el('th', { scope: 'col' }, [document.createTextNode(label)]))
     })
     thead.appendChild(headRow)
     table.appendChild(thead)
@@ -86,11 +93,64 @@
   const renderEmpty = (container, message) => {
     clear(container)
     container.classList.add('is-empty')
+    container.classList.remove('is-invalid')
     container.appendChild(el('p', { class: 'chart__empty' }, [document.createTextNode(message || 'Chưa có dữ liệu trong khoảng này.')]))
   }
 
   /**
-   * Biểu đồ cột theo ngày.
+   * Tính chuỗi ngày từ danh sách dailyEvents của server.
+   * Nếu from > to trả invalid = true, invalidReason = 'from-after-to' (không tự đảo ngược).
+   */
+  const computeSeries = (dailyEvents = [], { metric = 'tutorNetReleased', from = null, to = null } = {}) => {
+    const fromKey = from ? String(from).trim() : null
+    const toKey = to ? String(to).trim() : null
+    const unit = metric === 'count' ? 'buổi' : 'đ'
+    const metricLabel = METRIC_LABELS[metric] || metric
+
+    if (fromKey && toKey && fromKey > toKey) {
+      return {
+        invalid: true,
+        invalidReason: 'from-after-to',
+        rows: [],
+        total: 0,
+        metric,
+        metricLabel,
+        unit,
+        from: fromKey,
+        to: toKey
+      }
+    }
+
+    const list = Array.isArray(dailyEvents) ? dailyEvents : []
+    const rows = list
+      .filter(day => {
+        if (!day || !day.key) return false
+        if (fromKey && day.key < fromKey) return false
+        if (toKey && day.key > toKey) return false
+        return true
+      })
+      .map(day => ({
+        key: day.key,
+        label: day.label || day.key,
+        value: Number(day[metric] || 0)
+      }))
+
+    const total = rows.reduce((sum, row) => sum + Number(row.value || 0), 0)
+    return {
+      invalid: false,
+      invalidReason: null,
+      rows,
+      total,
+      metric,
+      metricLabel,
+      unit,
+      from: fromKey,
+      to: toKey
+    }
+  }
+
+  /**
+   * Biểu đồ cột theo ngày (BB10).
    * config: { title, description, metricLabel, unit, from, to, rows: [{label, value, key}], total, invalidReason, emptyLabel }
    */
   const bar = (container, config = {}) => {
@@ -100,6 +160,7 @@
 
     if (config.invalidReason === 'from-after-to') {
       clear(container)
+      container.classList.remove('is-empty')
       container.classList.add('is-invalid')
       container.appendChild(el('p', { class: 'chart__error', role: 'alert' }, [document.createTextNode('Khoảng ngày không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc.')]))
       return { ok: false, reason: 'from-after-to' }
@@ -133,8 +194,7 @@
     const plot = el('div', {
       class: 'chart__plot',
       role: 'img',
-      'aria-labelledby': config.title ? headingId : null,
-      'aria-describedby': config.description ? null : null
+      'aria-labelledby': config.title ? headingId : null
     })
     if (config.description) container.appendChild(el('p', { class: 'visually-hidden' }, [document.createTextNode(config.description)]))
 
@@ -146,7 +206,7 @@
         style: `height:${Math.max(2, Math.round(ratio * 100))}%`,
         title: `${row.label}: ${formatValue(row.value, unit)}`
       })
-      column.appendChild(el('span', { class: 'chart__value' }, [document.createTextNode(truncate(formatValue(row.value, unit), 12))]))
+      column.appendChild(el('span', { class: 'chart__value' }, [document.createTextNode(truncate(formatValue(row.value, unit), 14))]))
       column.appendChild(barNode)
       column.appendChild(el('span', { class: 'chart__label' }, [document.createTextNode(truncate(row.label, 10))]))
       plot.appendChild(column)
@@ -164,7 +224,7 @@
   }
 
   /**
-   * Pie/donut thật bằng SVG stroke-dasharray.
+   * Biểu đồ tròn/donut thật bằng SVG stroke-dasharray (BB11).
    * config: { title, slices: [{key, label, count}], emptyLabel, description }
    */
   const pie = (container, config = {}) => {
@@ -242,5 +302,82 @@
     return { ok: true, slices: slices.length, total }
   }
 
-  window.EduChart = Object.freeze({ bar, pie, safeRatio, truncate, formatValue })
+  const parseJsonAttr = (node, attr, fallback) => {
+    if (!node) return fallback
+    const raw = node.getAttribute(attr)
+    if (!raw) return fallback
+    try {
+      return JSON.parse(raw)
+    } catch (_err) {
+      return fallback
+    }
+  }
+
+  /**
+   * Tự động khởi tạo biểu đồ trên tab Doanh thu của /tutor/manage (A11).
+   */
+  const initTutorRevenuePanel = () => {
+    const host = document.querySelector('[data-tutor-revenue]')
+    if (!host) return
+
+    const dailyEvents = parseJsonAttr(host, 'data-daily-events', [])
+    const orderStatuses = parseJsonAttr(host, 'data-order-statuses', [])
+    const barContainer = host.querySelector('[data-tm-bar]')
+    const pieContainer = host.querySelector('[data-tm-pie]')
+    const form = host.querySelector('[data-tm-chart-form]')
+    const fromInput = host.querySelector('[data-tm-chart-from]')
+    const toInput = host.querySelector('[data-tm-chart-to]')
+    const metricSelect = host.querySelector('[data-tm-chart-metric]')
+
+    const renderTutorBar = () => {
+      if (!barContainer) return
+      const metric = metricSelect ? metricSelect.value : 'tutorNetReleased'
+      const from = fromInput ? fromInput.value : null
+      const to = toInput ? toInput.value : null
+      const series = computeSeries(dailyEvents, { metric, from, to })
+      bar(barContainer, {
+        title: 'Giải ngân theo ngày',
+        metricLabel: series.metricLabel,
+        unit: series.unit,
+        from: series.from,
+        to: series.to,
+        rows: series.rows,
+        total: series.total,
+        invalidReason: series.invalid ? series.invalidReason : null,
+        emptyLabel: 'Chưa có khoản giải ngân nào trong khoảng ngày này.',
+        description: `Biểu đồ cột doanh thu đã giải ngân theo ngày, chỉ số ${series.metricLabel}.`
+      })
+    }
+
+    const renderTutorPie = () => {
+      if (!pieContainer) return
+      pie(pieContainer, {
+        title: 'Trạng thái đơn của gia sư',
+        slices: orderStatuses,
+        emptyLabel: 'Chưa có đơn đăng ký nào để thống kê.',
+        description: 'Biểu đồ tròn phân bố đơn đăng ký của gia sư theo trạng thái.'
+      })
+    }
+
+    if (form) {
+      form.addEventListener('submit', event => {
+        event.preventDefault()
+        renderTutorBar()
+      })
+    }
+    if (metricSelect) metricSelect.addEventListener('change', renderTutorBar)
+    if (fromInput) fromInput.addEventListener('change', renderTutorBar)
+    if (toInput) toInput.addEventListener('change', renderTutorBar)
+
+    renderTutorBar()
+    renderTutorPie()
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTutorRevenuePanel)
+  } else {
+    initTutorRevenuePanel()
+  }
+
+  window.EduChart = Object.freeze({ bar, pie, computeSeries, safeRatio, truncate, formatValue, formatMoney, formatNumber, METRIC_LABELS })
 })()

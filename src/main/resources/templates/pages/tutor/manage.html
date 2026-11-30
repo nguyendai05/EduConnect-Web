@@ -149,7 +149,7 @@
               <p class="alert__message">Chỉ các khoản đã giải ngân được tính vào doanh thu. Tiền đang ký quỹ, dự kiến giải ngân, hoàn tiền và rút tiền về ngân hàng được thống kê riêng.</p>
             </div>
           </section>
-          <div class="empty-state"><h2 class="empty-state__title">Doanh thu</h2><p class="empty-state__description">Chưa có dữ liệu doanh thu được kết nối. Biểu đồ sẽ hiển thị khi dữ liệu thống kê sẵn sàng.</p></div>
+          <th:block th:replace="~{fragments/tutor-revenue :: panel}"></th:block>
         </section>
       </div>
       <dialog class="modal tm-modal" id="tm-editor-modal" th:if="${dbReady}" th:classappend="${editingId != null} ? 'is-editing'" aria-labelledby="tm-editor-title">

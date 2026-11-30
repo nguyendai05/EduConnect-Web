@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- DAI-06 (A11, BB10, BB11): Tab "Doanh thu" của gia sư trên /tutor/manage.
+     Cần model "tutorRevenue" (tự động gắn qua TutorRevenueAdvice). -->
+<th:block th:fragment="panel"
+          th:with="rev=${tutorRevenue != null ? tutorRevenue : T(com.educonnect.admin.dto.TutorRevenueDashboardDTO).empty()}">
+    <div class="tutor-manage__revenue-grid" aria-label="Doanh thu đã giải ngân">
+        <article class="stat-card stat-card--compact tutor-manage__metric">
+            <div class="stat-card__header"><h3 class="tutor-manage__metric-label">Tổng giải ngân (gross)</h3></div>
+            <p class="tutor-manage__metric-value">
+                <strong class="stat-card__value" data-tm-rev-gross th:text="${rev.grossReleasedLabel()}">0</strong>
+                <span class="stat-card__unit">VND</span>
+            </p>
+            <p class="stat-card__description">grossReleased = tutorNetReleased + platformFeeReleased.</p>
+        </article>
+        <article class="stat-card stat-card--compact tutor-manage__metric">
+            <div class="stat-card__header"><h3 class="tutor-manage__metric-label">Thực nhận gia sư</h3></div>
+            <p class="tutor-manage__metric-value">
+                <strong class="stat-card__value" data-tm-rev-net th:text="${rev.tutorNetReleasedLabel()}">0</strong>
+                <span class="stat-card__unit">VND</span>
+            </p>
+            <p class="stat-card__description">Phần còn lại sau phí nền tảng của các kỳ giải ngân.</p>
+        </article>
+        <article class="stat-card stat-card--compact tutor-manage__metric">
+            <div class="stat-card__header"><h3 class="tutor-manage__metric-label">Phí nền tảng</h3></div>
+            <p class="tutor-manage__metric-value">
+                <strong class="stat-card__value" data-tm-rev-fee th:text="${rev.platformFeeReleasedLabel()}">0</strong>
+                <span class="stat-card__unit">VND</span>
+            </p>
+            <p class="stat-card__description">Theo tỷ lệ phí chốt trên hợp đồng: <span data-tm-fee-rate th:text="${rev.feeRateLabel}">10%</span>.</p>
+        </article>
+    </div>
+
+    <div class="tutor-manage__revenue-grid tutor-manage__revenue-grid--other" aria-label="Các khoản không phải doanh thu">
+        <article class="stat-card stat-card--compact tutor-manage__metric">
+            <div class="stat-card__header"><h3 class="tutor-manage__metric-label">Đang ký quỹ (held)</h3></div>
+            <p class="tutor-manage__metric-value">
+                <strong class="stat-card__value" data-tm-rev-held th:text="${rev.escrowHeldLabel()}">0</strong>
+                <span class="stat-card__unit">VND</span>
+            </p>
+            <p class="stat-card__description">Escrow đang giữ — chưa phải doanh thu.</p>
+        </article>
+        <article class="stat-card stat-card--compact tutor-manage__metric">
+            <div class="stat-card__header"><h3 class="tutor-manage__metric-label">Dự kiến giải ngân (planned)</h3></div>
+            <p class="tutor-manage__metric-value">
+                <strong class="stat-card__value" data-tm-rev-planned th:text="${rev.plannedNetLabel()}">0</strong>
+                <span class="stat-card__unit">VND</span>
+            </p>
+            <p class="stat-card__description">Kỳ sau, chưa phát sinh — không tính vào doanh thu.</p>
+        </article>
+        <article class="stat-card stat-card--compact tutor-manage__metric">
+            <div class="stat-card__header"><h3 class="tutor-manage__metric-label">Hoàn tiền (refunded)</h3></div>
+            <p class="tutor-manage__metric-value">
+                <strong class="stat-card__value" data-tm-rev-refunded th:text="${rev.refundedGrossLabel()}">0</strong>
+                <span class="stat-card__unit">VND</span>
+            </p>
+            <p class="stat-card__description">Trừ vào dòng tiền ký quỹ, không trừ lùi doanh thu đã giải ngân hợp lệ.</p>
+        </article>
+        <article class="stat-card stat-card--compact tutor-manage__metric">
+            <div class="stat-card__header"><h3 class="tutor-manage__metric-label">Số dư ví khả dụng</h3></div>
+            <p class="tutor-manage__metric-value">
+                <strong class="stat-card__value" data-tm-rev-wallet th:text="${rev.walletAvailableLabel()}">0</strong>
+                <span class="stat-card__unit">VND</span>
+            </p>
+            <p class="stat-card__description">Rút tiền là chuyển số dư ra ngân hàng, không tạo doanh thu lần nữa. Xem <a href="/wallet/overview" th:href="@{/wallet/overview}">Ví Edu Connect</a>.</p>
+        </article>
+    </div>
+
+    <div class="tutor-manage__charts"
+         data-tutor-revenue
+         th:attr="data-daily-events=${rev.dailyEventsJson},data-initial-series=${rev.seriesJson},data-order-statuses=${rev.orderStatusesJson}">
+        <article class="card tutor-manage__chart-card">
+            <div class="card__header">
+                <div>
+                    <h3 class="card__title">Giải ngân theo ngày</h3>
+                    <p class="card__description">Chuỗi ngày tính từ sự kiện giải ngân thực tế; chọn chỉ số và khoảng ngày, ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
+                </div>
+            </div>
+            <div class="card__body">
+                <form class="tutor-manage__chart-controls" method="get" action="/tutor/manage" th:action="@{/tutor/manage}" data-tm-chart-form>
+                    <input type="hidden" name="tab" value="revenue">
+                    <div class="form-field">
+                        <label class="form-field__label" for="tm-chart-from">Từ ngày</label>
+                        <input class="select-control select-control--native" id="tm-chart-from" name="revFrom" type="date"
+                               data-tm-chart-from th:value="${rev.from}">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-field__label" for="tm-chart-to">Đến ngày</label>
+                        <input class="select-control select-control--native" id="tm-chart-to" name="revTo" type="date"
+                               data-tm-chart-to th:value="${rev.to}">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-field__label" for="tm-chart-metric">Chỉ số</label>
+                        <select class="select-control select-control--native" id="tm-chart-metric" name="revMetric" data-tm-chart-metric>
+                            <option value="tutorNetReleased" th:selected="${rev.metric == 'tutorNetReleased'}">Thực nhận gia sư (VND)</option>
+                            <option value="platformFeeReleased" th:selected="${rev.metric == 'platformFeeReleased'}">Phí nền tảng (VND)</option>
+                            <option value="grossReleased" th:selected="${rev.metric == 'grossReleased'}">Tổng giải ngân (VND)</option>
+                            <option value="count" th:selected="${rev.metric == 'count'}">Số buổi giải ngân</option>
+                        </select>
+                    </div>
+                    <button class="button button--secondary" type="submit">Xem biểu đồ</button>
+                </form>
+                <div data-tm-bar>
+                    <p class="chart__error" role="alert" th:if="${rev.series.invalid()}">Khoảng ngày không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
+                    <p class="chart__empty" th:if="${!rev.series.invalid() and rev.series.rows().isEmpty()}">Chưa có khoản giải ngân nào trong khoảng ngày này.</p>
+                </div>
+            </div>
+        </article>
+        <article class="card tutor-manage__chart-card">
+            <div class="card__header">
+                <div>
+                    <h3 class="card__title">Phân bố trạng thái đơn</h3>
+                    <p class="card__description">Tính từ các đơn đăng ký có gia sư này trong cơ sở dữ liệu theo bảng trạng thái đơn dùng chung.</p>
+                </div>
+            </div>
+            <div class="card__body">
+                <div data-tm-pie>
+                    <p class="chart__empty" th:if="${rev.totalOrders() == 0}">Chưa có đơn đăng ký nào để thống kê.</p>
+                </div>
+            </div>
+        </article>
+    </div>
+</th:block>
+</body>
+</html>
